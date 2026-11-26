@@ -33,6 +33,16 @@ final class EventCalculatorTest extends TestCase {
 		$this->assertSame([['laudatio-birthday-7-2026', 'birthday', null, '2026-03-15', 36]], $this->describe($events));
 	}
 
+	public function testNoBirthdaysWithoutDateOfBirth(): void {
+		$person = $this->person(2, null);
+		$slices = [$this->slice(1, '2000-05-10', null)];
+		$events = $this->calculate($person, $slices, [1 => [26]], '2026-01-01', '2026-12-31', true, true, [1]);
+		$this->assertSame([
+			['laudatio-jubilee-2-1-20000510-26', 'jubilee', 1, '2026-05-10', 26],
+			['laudatio-gift-2-1-2026', 'gift', 1, '2026-12-31', 2026],
+		], $this->describe($events));
+	}
+
 	public function testLeapDayBirthdayFallsOnFebruary28(): void {
 		$person = $this->person(1, '2000-02-29');
 		$events = $this->calculate($person, [$this->slice(1, '2020-01-01', null)], [], '2027-01-01', '2028-12-31', true, false);
@@ -143,10 +153,10 @@ final class EventCalculatorTest extends TestCase {
 		return array_map(static fn (PlannedEvent $e): array => [$e->uid, $e->type, $e->functionId, Dates::format($e->date), $e->ordinal], $events);
 	}
 
-	private function person(int $id, string $dateOfBirth): Person {
+	private function person(int $id, ?string $dateOfBirth): Person {
 		$person = new Person();
 		$person->setId($id);
-		$person->setDateOfBirth(Dates::parse($dateOfBirth) ?? throw new \LogicException());
+		$person->setDateOfBirth($dateOfBirth === null ? null : (Dates::parse($dateOfBirth) ?? throw new \LogicException()));
 		return $person;
 	}
 

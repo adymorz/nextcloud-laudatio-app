@@ -45,8 +45,11 @@ final class MapperTest extends IntegrationTestCase {
 	public function testDatesRoundTrip(): void {
 		$person = $this->createPerson('2000-02-29');
 		$loaded = $this->persons->find($person->getId());
-		$this->assertSame('2000-02-29', Dates::format($loaded->getDateOfBirth()));
+		$this->assertSame('2000-02-29', Dates::format($loaded->getDateOfBirth() ?? throw new \LogicException()));
 		$this->assertNull($loaded->getNotes());
+
+		$withoutDateOfBirth = $this->createPerson(null);
+		$this->assertNull($this->persons->find($withoutDateOfBirth->getId())->getDateOfBirth());
 
 		$group = $this->createGroup('responsible');
 		$function = $this->createFunction($group);
@@ -147,11 +150,13 @@ final class MapperTest extends IntegrationTestCase {
 		$this->assertTrue($this->functions->find($function->getId())->isYearlyGift());
 	}
 
-	private function createPerson(string $dateOfBirth): Person {
+	private function createPerson(?string $dateOfBirth): Person {
 		$person = new Person();
 		$person->setFirstName('Test');
 		$person->setLastName($this->uniqueName('Person'));
-		$person->setDateOfBirth(Dates::parse($dateOfBirth) ?? throw new \LogicException());
+		if ($dateOfBirth !== null) {
+			$person->setDateOfBirth(Dates::parse($dateOfBirth) ?? throw new \LogicException());
+		}
 		$person->setCreatedAt(time());
 		$person->setUpdatedAt(time());
 		$this->persons->insert($person);

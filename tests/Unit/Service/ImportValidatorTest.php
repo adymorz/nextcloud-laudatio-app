@@ -183,7 +183,7 @@ final class ImportValidatorTest extends TestCase {
 		$this->assertCount(2, $data->persons);
 		$person = $data->persons[0]['person'];
 		$this->assertSame('Anna Muster', $person->getDisplayName());
-		$this->assertSame('1986-11-01', Dates::format($person->getDateOfBirth()));
+		$this->assertSame('1986-11-01', Dates::format($person->getDateOfBirth() ?? throw new \LogicException()));
 		$this->assertSame('Prefers flowers', $person->getNotes());
 		$this->assertSame('Bahnhofstrasse', $person->getStreet());
 		$this->assertSame('12a', $person->getStreetNumber());
@@ -221,6 +221,18 @@ final class ImportValidatorTest extends TestCase {
 		$this->assertNull($data->persons[1]['person']->getEmail());
 	}
 
+	public function testReadsPersonsWithoutDateOfBirthOfVersion4(): void {
+		$sample = self::sample();
+		$sample['version'] = 4;
+		$sample['persons'][0]['dateOfBirth'] = null;
+		unset($sample['persons'][1]['dateOfBirth']);
+
+		$data = $this->validator->validate($sample);
+
+		$this->assertNull($data->persons[0]['person']->getDateOfBirth());
+		$this->assertNull($data->persons[1]['person']->getDateOfBirth());
+	}
+
 	public function testGroupsHaveNoResponsibleUser(): void {
 		$sample = self::sample();
 		$sample['groups'][0]['responsible'] = 'alice';
@@ -235,9 +247,9 @@ final class ImportValidatorTest extends TestCase {
 
 	public function testRefusesNewerVersionsWithAHint(): void {
 		$sample = self::sample();
-		$sample['version'] = 4;
+		$sample['version'] = 5;
 		$this->expectException(ValidationException::class);
-		$this->expectExceptionMessage('format version 4, but this version of Laudatio only reads up to version 3');
+		$this->expectExceptionMessage('format version 5, but this version of Laudatio only reads up to version 4');
 		$this->validator->validate($sample);
 	}
 
@@ -297,6 +309,7 @@ final class ImportValidatorTest extends TestCase {
 			'yearly gift no bool' => [$set(['groups', 0, 'functions', 0, 'yearlyGift'], 'yes'), 'Group 1 "Board": The value of "yearlyGift" is missing or invalid.'],
 			'person without name' => [$set(['persons', 1, 'firstName'], null), 'Person 2 "Beispiel": The value of "firstName" is missing or invalid.'],
 			'date of birth' => [$set(['persons', 0, 'dateOfBirth'], '1986-13-01'), $person . 'The date of birth must be a valid date (YYYY-MM-DD).'],
+			'date of birth no text' => [$set(['persons', 0, 'dateOfBirth'], 19861101), $person . 'The value of "dateOfBirth" is missing or invalid.'],
 			'phone' => [$set(['persons', 0, 'otherPhone'], 'call me'), $person . 'Additional phone number may only contain digits'],
 			'email' => [$set(['persons', 0, 'email'], 'anna.muster@'), $person . 'The email address is not valid.'],
 			'email no text' => [$set(['persons', 0, 'email'], ['anna.muster@example.com']), $person . 'The value of "email" is missing or invalid.'],

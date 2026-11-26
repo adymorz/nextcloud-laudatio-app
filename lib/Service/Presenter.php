@@ -155,6 +155,7 @@ class Presenter {
 	 */
 	public function person(Person $person, array $slices, string $viewer): array {
 		$sensitive = $this->access->canSeeSensitive($viewer, $person->getId());
+		$birth = $person->getDateOfBirth();
 		$today = $this->clock->today();
 		$current = array_filter(
 			$this->visibleSlices($slices, $viewer),
@@ -168,7 +169,7 @@ class Presenter {
 			'firstName' => $person->getFirstName(),
 			'lastName' => $person->getLastName(),
 			'displayName' => $person->getDisplayName(),
-			'dateOfBirth' => $sensitive ? Dates::format($person->getDateOfBirth()) : null,
+			'dateOfBirth' => $sensitive && $birth !== null ? Dates::format($birth) : null,
 			'notes' => $sensitive ? $person->getNotes() : null,
 			'street' => $sensitive ? $person->getStreet() : null,
 			'streetNumber' => $sensitive ? $person->getStreetNumber() : null,

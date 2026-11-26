@@ -59,6 +59,10 @@ final class ExportServiceTest extends TestCase {
 		$person->setDateOfBirth(Dates::parse('1986-11-01'));
 		$person->setNotes('Prefers flowers');
 		$person->setCity('Bern');
+		$withoutDateOfBirth = new Person();
+		$withoutDateOfBirth->setId(13);
+		$withoutDateOfBirth->setFirstName('Beat');
+		$withoutDateOfBirth->setLastName('Beispiel');
 
 		$open = new Slice();
 		$open->setPersonId(12);
@@ -75,14 +79,14 @@ final class ExportServiceTest extends TestCase {
 
 		$this->groups->method('findAll')->willReturn([$group, $empty]);
 		$this->groups->method('getFunctions')->willReturn([$function]);
-		$this->persons->method('findAll')->willReturn([$person]);
-		$this->persons->method('getSlicesByPerson')->with([12])->willReturn([12 => [$closed, $open]]);
+		$this->persons->method('findAll')->willReturn([$person, $withoutDateOfBirth]);
+		$this->persons->method('getSlicesByPerson')->with([12, 13])->willReturn([12 => [$closed, $open]]);
 	}
 
 	public function testExportsAllDataWithVersion(): void {
 		$this->assertSame([
 			'format' => 'laudatio-export',
-			'version' => 3,
+			'version' => 4,
 			'exportedAt' => '2026-10-30',
 			'groups' => [
 				[
@@ -124,6 +128,21 @@ final class ExportServiceTest extends TestCase {
 							'notes' => null,
 						],
 					],
+				],
+				[
+					'firstName' => 'Beat',
+					'lastName' => 'Beispiel',
+					'dateOfBirth' => null,
+					'notes' => null,
+					'street' => null,
+					'streetNumber' => null,
+					'postalCode' => null,
+					'city' => null,
+					'country' => null,
+					'mobilePhone' => null,
+					'otherPhone' => null,
+					'email' => null,
+					'terms' => [],
 				],
 			],
 		], $this->service->export('manager'));

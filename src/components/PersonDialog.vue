@@ -46,7 +46,7 @@ type ContactField = keyof typeof contact
 const contactFields = Object.keys(contact) as ContactField[]
 const saving = ref(false)
 
-const valid = computed(() => firstName.value.trim() !== '' && lastName.value.trim() !== '' && dateOfBirth.value !== null)
+const valid = computed(() => firstName.value.trim() !== '' && lastName.value.trim() !== '')
 
 watch(open, (isOpen) => {
 	if (isOpen) {
@@ -71,14 +71,14 @@ function optional(value: string): string | null {
  * Creates or updates the person.
  */
 async function save() {
-	if (!valid.value || dateOfBirth.value === null) {
+	if (!valid.value) {
 		return
 	}
 	saving.value = true
 	const input: PersonInput = {
 		firstName: firstName.value,
 		lastName: lastName.value,
-		dateOfBirth: toIsoDate(dateOfBirth.value),
+		dateOfBirth: dateOfBirth.value === null ? null : toIsoDate(dateOfBirth.value),
 		notes: optional(notes.value),
 		street: optional(contact.street),
 		streetNumber: optional(contact.streetNumber),
@@ -116,8 +116,10 @@ async function save() {
 				v-model="dateOfBirth"
 				type="date"
 				:max="new Date()"
-				:label="t('laudatio', 'Date of birth')"
-				required />
+				:label="t('laudatio', 'Date of birth')" />
+			<NcButton v-if="dateOfBirth !== null" variant="tertiary" @click="dateOfBirth = null">
+				{{ t('laudatio', 'Remove date of birth') }}
+			</NcButton>
 			<div class="form__row form__row--street">
 				<NcTextField v-model="contact.street" :label="t('laudatio', 'Street')" autocomplete="off" />
 				<NcTextField v-model="contact.streetNumber" :label="t('laudatio', 'House number')" autocomplete="off" />

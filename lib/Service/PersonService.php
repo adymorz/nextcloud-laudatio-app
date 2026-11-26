@@ -227,8 +227,7 @@ class PersonService {
 		if (Dates::compare($slice->getStartDate(), $start) !== 0) {
 			$slice->setStartDate($start);
 		}
-		$oldEnd = $slice->getEndDate();
-		if (($oldEnd === null) !== ($end === null) || ($oldEnd !== null && $end !== null && Dates::compare($oldEnd, $end) !== 0)) {
+		if (!Dates::equals($slice->getEndDate(), $end)) {
 			$slice->setEndDate($end);
 		}
 		$this->applySliceTexts($slice, $input);
@@ -273,14 +272,7 @@ class PersonService {
 			throw new ValidationException($this->l10n->t('Names must not be longer than %d characters.', [self::MAX_NAME_LENGTH]));
 		}
 
-		$birth = Dates::parse($input->dateOfBirth);
-		if ($birth === null) {
-			throw new ValidationException($this->l10n->t('The date of birth must be a valid date (YYYY-MM-DD).'));
-		}
-		if ((int)$birth->format('Y') < self::MIN_YEAR || Dates::compare($birth, $this->clock->today()) > 0) {
-			throw new ValidationException($this->l10n->t('The date of birth must be between 1900 and today.'));
-		}
-
+		$birth = $this->dateOfBirth($input->dateOfBirth);
 		$notes = $this->notes($input->notes);
 		$street = $this->optionalText($input->street, self::MAX_TEXT_LENGTH, $this->l10n->t('Street'));
 		$streetNumber = $this->optionalText($input->streetNumber, self::MAX_SHORT_LENGTH, $this->l10n->t('House number'));
@@ -294,7 +286,7 @@ class PersonService {
 		// Entity setters ignore unchanged values, dates are objects and need a comparison
 		$person->setFirstName($firstName);
 		$person->setLastName($lastName);
-		if (!$person->hasDateOfBirth() || Dates::compare($person->getDateOfBirth(), $birth) !== 0) {
+		if (!Dates::equals($person->getDateOfBirth(), $birth)) {
 			$person->setDateOfBirth($birth);
 		}
 		$person->setNotes($notes);
@@ -321,6 +313,26 @@ class PersonService {
 		$slice->setStartDateSource($startDateSource);
 		$slice->setEndDateSource($endDateSource);
 		$slice->setNotes($notes);
+	}
+
+	/**
+	 * Parses the optional date of birth, empty becomes null.
+	 *
+	 * @throws ValidationException when the date is invalid or not between 1900 and today
+	 */
+	private function dateOfBirth(?string $value): ?DateTimeImmutable {
+		$value = $value === null ? '' : trim($value);
+		if ($value === '') {
+			return null;
+		}
+		$birth = Dates::parse($value);
+		if ($birth === null) {
+			throw new ValidationException($this->l10n->t('The date of birth must be a valid date (YYYY-MM-DD).'));
+		}
+		if ((int)$birth->format('Y') < self::MIN_YEAR || Dates::compare($birth, $this->clock->today()) > 0) {
+			throw new ValidationException($this->l10n->t('The date of birth must be between 1900 and today.'));
+		}
+		return $birth;
 	}
 
 	/**

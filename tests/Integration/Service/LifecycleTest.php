@@ -87,6 +87,12 @@ final class LifecycleTest extends IntegrationTestCase {
 			['birthday', $nextBirthday($in(12, 30)), 31],
 		], $this->describe($this->events->findByPerson($person->getId())));
 
+		// Removing the date of birth removes the birthdays, the jubilee stays
+		$this->persons->update('admin', $person->getId(), new PersonInput('Test', $person->getLastName(), null, street: 'Main street', city: 'Bern'));
+		$this->assertSame([
+			['jubilee', $in(20), 2],
+		], $this->describe($this->events->findByPerson($person->getId())));
+
 		try {
 			$this->groups->deleteFunction('admin', $function->getId());
 			$this->fail('Function with slices was deleted');
@@ -100,9 +106,9 @@ final class LifecycleTest extends IntegrationTestCase {
 			$this->service(AuditMapper::class)->findPage(50, 0),
 			static fn (AuditEntry $entry): bool => $entry->getEntityType() === 'person' && $entry->getEntityId() === $person->getId(),
 		);
-		$this->assertSame(['delete', 'update', 'create'], array_values(array_map(static fn (AuditEntry $e): string => $e->getAction(), $audit)));
-		$update = array_values($audit)[1];
-		$this->assertSame(['date_of_birth', 'notes', 'city'], $update->getChangedFieldList());
+		$this->assertSame(['delete', 'update', 'update', 'create'], array_values(array_map(static fn (AuditEntry $e): string => $e->getAction(), $audit)));
+		$this->assertSame(['date_of_birth'], array_values($audit)[1]->getChangedFieldList());
+		$this->assertSame(['date_of_birth', 'notes', 'city'], array_values($audit)[2]->getChangedFieldList());
 	}
 
 	public function testYearlyGifts(): void {

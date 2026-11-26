@@ -96,6 +96,58 @@ final class PersonServiceTest extends TestCase {
 		$this->assertNull($person->getEmail());
 	}
 
+	/**
+	 * @return array<string, array{?string}>
+	 */
+	public static function noDateOfBirth(): array {
+		return [
+			'null' => [null],
+			'empty' => [''],
+			'blank' => [' '],
+		];
+	}
+
+	#[DataProvider('noDateOfBirth')]
+	public function testDateOfBirthIsOptional(?string $dateOfBirth): void {
+		$person = $this->service->build(new PersonInput('Anna', 'Muster', $dateOfBirth));
+		$this->assertNull($person->getDateOfBirth());
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	public static function invalidDatesOfBirth(): array {
+		return [
+			'no valid date' => ['1986-13-01', 'must be a valid date'],
+			'not ISO' => ['01.11.1986', 'must be a valid date'],
+			'before 1900' => ['1899-12-31', 'between 1900 and today'],
+			'tomorrow' => ['2026-10-30', 'between 1900 and today'],
+		];
+	}
+
+	#[DataProvider('invalidDatesOfBirth')]
+	public function testInvalidDateOfBirthIsRejected(string $dateOfBirth, string $message): void {
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$this->service->build(new PersonInput('Anna', 'Muster', $dateOfBirth));
+	}
+
+	public function testUpdateRemovesTheDateOfBirth(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->once())->method('update');
+		$this->audit->expects($this->once())->method('log')
+			->with(null, 'update', 'person', 1, ['date_of_birth']);
+		$person = $this->service->update(null, 1, new PersonInput('Anna', 'Muster'));
+		$this->assertNull($person->getDateOfBirth());
+	}
+
+	public function testUnchangedDateOfBirthWritesNothing(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->never())->method('update');
+		$this->audit->expects($this->never())->method('log');
+		$this->service->update(null, 1, new PersonInput('Anna', 'Muster', '1986-11-01'));
+	}
+
 	public function testInvalidEmailIsRejectedWithAMessage(): void {
 		$this->expectException(ValidationException::class);
 		$this->expectExceptionMessage('The email address is not valid.');
@@ -207,6 +259,16 @@ final class PersonServiceTest extends TestCase {
 		$this->sliceMapper->expects($this->never())->method('update');
 		$this->audit->expects($this->never())->method('log');
 		$this->service->updateSlice(null, 5, new SliceInput(10, '2020-01-01', startDateSource: 'Minutes'));
+	}
+
+	private function storedPerson(): Person {
+		$person = new Person();
+		$person->setId(1);
+		$person->setFirstName('Anna');
+		$person->setLastName('Muster');
+		$person->setDateOfBirth(Dates::parse('1986-11-01') ?? throw new \LogicException());
+		$person->resetUpdatedFields();
+		return $person;
 	}
 
 	private function storedSlice(): Slice {

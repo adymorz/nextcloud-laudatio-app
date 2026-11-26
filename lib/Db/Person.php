@@ -18,8 +18,8 @@ use OCP\DB\Types;
  * @method void setFirstName(string $firstName)
  * @method string getLastName()
  * @method void setLastName(string $lastName)
- * @method DateTimeImmutable getDateOfBirth()
- * @method void setDateOfBirth(DateTimeImmutable $dateOfBirth)
+ * @method DateTimeImmutable|null getDateOfBirth()
+ * @method void setDateOfBirth(?DateTimeImmutable $dateOfBirth)
  * @method string|null getNotes()
  * @method void setNotes(?string $notes)
  * @method string|null getStreet()
@@ -78,9 +78,5 @@ class Person extends Entity {
 
 	public function getDisplayName(): string {
 		return trim($this->firstName . ' ' . $this->lastName);
-	}
-
-	public function hasDateOfBirth(): bool {
-		return $this->dateOfBirth !== null;
 	}
 }

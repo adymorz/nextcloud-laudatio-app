@@ -86,6 +86,17 @@ final class PresenterTest extends TestCase {
 		}
 	}
 
+	public function testPersonWithoutDateOfBirth(): void {
+		$this->access->method('canSeeSensitive')->willReturn(true);
+		$person = $this->person();
+		$person->setDateOfBirth(null);
+
+		$forAlice = $this->presenter->person($person, [], 'alice');
+		$this->assertTrue($forAlice['sensitiveVisible']);
+		$this->assertNull($forAlice['dateOfBirth']);
+		$this->assertSame('Prefers flowers.', $forAlice['notes']);
+	}
+
 	public function testSourcesAndNotesOfTermsOnlyForViewersAllowedToSeeThem(): void {
 		$this->access->method('canSeeSensitive')->willReturnMap([['alice', 1, true], ['bob', 1, false]]);
 		$slice = new Slice();

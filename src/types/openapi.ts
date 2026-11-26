@@ -377,7 +377,7 @@ export interface components {
         ExportPerson: {
             firstName: string;
             lastName: string;
-            dateOfBirth: string;
+            dateOfBirth: string | null;
             notes: string | null;
             street: string | null;
             streetNumber: string | null;
@@ -1761,8 +1761,11 @@ export interface operations {
                     firstName: string;
                     /** @description Last name */
                     lastName: string;
-                    /** @description Date of birth (YYYY-MM-DD) */
-                    dateOfBirth: string;
+                    /**
+                     * @description Date of birth (YYYY-MM-DD), empty if not provided
+                     * @default null
+                     */
+                    dateOfBirth?: string | null;
                     /**
                      * @description Free text notes
                      * @default null
@@ -1963,8 +1966,11 @@ export interface operations {
                     firstName: string;
                     /** @description Last name */
                     lastName: string;
-                    /** @description Date of birth (YYYY-MM-DD) */
-                    dateOfBirth: string;
+                    /**
+                     * @description Date of birth (YYYY-MM-DD), empty if not provided
+                     * @default null
+                     */
+                    dateOfBirth?: string | null;
                     /**
                      * @description Free text notes
                      * @default null

@@ -28,7 +28,7 @@ use OCA\Laudatio\ResponseDefinitions;
 class ExportService {
 	public const FORMAT = 'laudatio-export';
 	/** Increase on every change of the format and keep ImportValidator reading the older versions */
-	public const VERSION = 3;
+	public const VERSION = 4;
 	/** Oldest version ImportValidator reads, version 1 was never used in production */
 	public const MIN_VERSION = 2;
 
@@ -86,10 +86,11 @@ class ExportService {
 	 * @return LaudatioExportPerson
 	 */
 	private function person(Person $person, array $slices): array {
+		$birth = $person->getDateOfBirth();
 		return [
 			'firstName' => $person->getFirstName(),
 			'lastName' => $person->getLastName(),
-			'dateOfBirth' => Dates::format($person->getDateOfBirth()),
+			'dateOfBirth' => $birth === null ? null : Dates::format($birth),
 			'notes' => $person->getNotes(),
 			'street' => $person->getStreet(),
 			'streetNumber' => $person->getStreetNumber(),

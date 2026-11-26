@@ -127,7 +127,7 @@ class ImportValidator {
 		$person = $this->persons->build(new PersonInput(
 			$this->string($entry, 'firstName'),
 			$this->string($entry, 'lastName'),
-			$this->string($entry, 'dateOfBirth'),
+			$this->optionalString($entry, 'dateOfBirth'),
 			$this->optionalString($entry, 'notes'),
 			$this->optionalString($entry, 'street'),
 			$this->optionalString($entry, 'streetNumber'),
