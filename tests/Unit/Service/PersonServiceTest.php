@@ -35,6 +35,7 @@ final class PersonServiceTest extends TestCase {
 	private PersonMapper&MockObject $personMapper;
 	private SliceMapper&MockObject $sliceMapper;
 	private AuditService&MockObject $audit;
+	private EventService&MockObject $eventService;
 	private PersonService $service;
 
 	#[\Override]
@@ -42,6 +43,7 @@ final class PersonServiceTest extends TestCase {
 		$this->personMapper = $this->createMock(PersonMapper::class);
 		$this->sliceMapper = $this->createMock(SliceMapper::class);
 		$this->audit = $this->createMock(AuditService::class);
+		$this->eventService = $this->createMock(EventService::class);
 		$clock = $this->createMock(Clock::class);
 		$clock->method('today')->willReturn(Dates::parse('2026-10-29'));
 		$clock->method('time')->willReturn(1000);
@@ -53,7 +55,7 @@ final class PersonServiceTest extends TestCase {
 			$this->personMapper,
 			$this->sliceMapper,
 			$this->createMock(SliceValidator::class),
-			$this->createMock(EventService::class),
+			$this->eventService,
 			$this->audit,
 			$this->createMock(RecipientService::class),
 			$this->createMock(AccessService::class),
@@ -132,18 +134,27 @@ final class PersonServiceTest extends TestCase {
 		$this->service->build(new PersonInput('Anna', 'Muster', $dateOfBirth));
 	}
 
-	public function testUpdateRemovesTheDateOfBirth(): void {
+	public function testRemovingTheDateOfBirthDeletesAllBirthdays(): void {
 		$this->personMapper->method('find')->willReturn($this->storedPerson());
 		$this->personMapper->expects($this->once())->method('update');
+		$this->eventService->expects($this->once())->method('deleteBirthdays')->with(1);
 		$this->audit->expects($this->once())->method('log')
 			->with(null, 'update', 'person', 1, ['date_of_birth']);
 		$person = $this->service->update(null, 1, new PersonInput('Anna', 'Muster'));
 		$this->assertNull($person->getDateOfBirth());
 	}
 
+	public function testChangingTheDateOfBirthKeepsTheBirthdays(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->once())->method('update');
+		$this->eventService->expects($this->never())->method('deleteBirthdays');
+		$this->service->update(null, 1, new PersonInput('Anna', 'Muster', '1986-11-02'));
+	}
+
 	public function testUnchangedDateOfBirthWritesNothing(): void {
 		$this->personMapper->method('find')->willReturn($this->storedPerson());
 		$this->personMapper->expects($this->never())->method('update');
+		$this->eventService->expects($this->never())->method('deleteBirthdays');
 		$this->audit->expects($this->never())->method('log');
 		$this->service->update(null, 1, new PersonInput('Anna', 'Muster', '1986-11-01'));
 	}

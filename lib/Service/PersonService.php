@@ -113,6 +113,7 @@ class PersonService {
 	 */
 	public function update(?string $actor, int $id, PersonInput $input): Person {
 		$person = $this->get($id);
+		$hadDateOfBirth = $person->getDateOfBirth() !== null;
 		$this->apply($person, $input);
 		$changed = $this->fieldNames($person);
 		if ($changed === []) {
@@ -120,8 +121,11 @@ class PersonService {
 		}
 		$person->setUpdatedAt($this->clock->time());
 
-		$this->atomic(function () use ($actor, $person, $changed): void {
+		$this->atomic(function () use ($actor, $person, $changed, $hadDateOfBirth): void {
 			$this->personMapper->update($person);
+			if ($hadDateOfBirth && $person->getDateOfBirth() === null) {
+				$this->eventService->deleteBirthdays($person->getId());
+			}
 			$this->audit->log($actor, AuditEntry::ACTION_UPDATE, AuditService::ENTITY_PERSON, $person->getId(), $changed);
 		}, $this->db);
 		$this->afterChange($person->getId());

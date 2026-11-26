@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The date of birth of persons is optional, for persons who don't want to share it; they get no birthday events, and export files can only be imported by this version or newer
+- The date of birth of persons is optional, for persons who don't want to share it; removing it deletes all their birthdays, also past ones, and export files can only be imported by this version or newer
 
 ## 0.6.0 – 2026-11-19
 

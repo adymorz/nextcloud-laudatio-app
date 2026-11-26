@@ -310,6 +310,12 @@ final class ImportValidatorTest extends TestCase {
 			'person without name' => [$set(['persons', 1, 'firstName'], null), 'Person 2 "Beispiel": The value of "firstName" is missing or invalid.'],
 			'date of birth' => [$set(['persons', 0, 'dateOfBirth'], '1986-13-01'), $person . 'The date of birth must be a valid date (YYYY-MM-DD).'],
 			'date of birth no text' => [$set(['persons', 0, 'dateOfBirth'], 19861101), $person . 'The value of "dateOfBirth" is missing or invalid.'],
+			'date of birth null in version 2' => [$set(['persons', 0, 'dateOfBirth'], null), $person . 'The value of "dateOfBirth" is missing or invalid.'],
+			'date of birth missing in version 3' => [static function (array $data): array {
+				$data['version'] = 3;
+				unset($data['persons'][0]['dateOfBirth']);
+				return $data;
+			}, $person . 'The value of "dateOfBirth" is missing or invalid.'],
 			'phone' => [$set(['persons', 0, 'otherPhone'], 'call me'), $person . 'Additional phone number may only contain digits'],
 			'email' => [$set(['persons', 0, 'email'], 'anna.muster@'), $person . 'The email address is not valid.'],
 			'email no text' => [$set(['persons', 0, 'email'], ['anna.muster@example.com']), $person . 'The value of "email" is missing or invalid.'],

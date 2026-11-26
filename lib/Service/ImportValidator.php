@@ -26,6 +26,9 @@ use OCP\IL10N;
  * to Nextcloud users.
  */
 class ImportValidator {
+	/** Format version from which the date of birth may be null or left out */
+	private const OPTIONAL_DATE_OF_BIRTH_SINCE = 4;
+
 	public function __construct(
 		private GroupService $groups,
 		private PersonService $persons,
@@ -38,7 +41,7 @@ class ImportValidator {
 	 * @throws ValidationException
 	 */
 	public function validate(array $data): ImportData {
-		$this->checkFormat($data);
+		$version = $this->checkFormat($data);
 
 		$groups = [];
 		$functionIds = [];
@@ -63,7 +66,7 @@ class ImportValidator {
 		$persons = [];
 		foreach ($this->entries($data, 'persons') as $position => $entry) {
 			try {
-				$persons[] = $this->person($entry, $functionIds);
+				$persons[] = $this->person($entry, $functionIds, $version);
 			} catch (ValidationException $e) {
 				$name = trim($this->text($entry, 'firstName') . ' ' . $this->text($entry, 'lastName'));
 				throw new ValidationException($this->l10n->t('Person %1$d "%2$s"', [$position + 1, $name]) . ': ' . $e->getMessage());
@@ -75,9 +78,10 @@ class ImportValidator {
 
 	/**
 	 * @param array<array-key, mixed> $data
+	 * @return int the format version of the file
 	 * @throws ValidationException
 	 */
-	private function checkFormat(array $data): void {
+	private function checkFormat(array $data): int {
 		$version = $data['version'] ?? null;
 		if (($data['format'] ?? null) !== ExportService::FORMAT || !is_int($version) || $version < 1) {
 			throw new ValidationException($this->l10n->t('This is not a Laudatio export file.'));
@@ -88,6 +92,7 @@ class ImportValidator {
 		if ($version > ExportService::VERSION) {
 			throw new ValidationException($this->l10n->t('This file has format version %1$d, but this version of Laudatio only reads up to version %2$d. Please update the app first.', [$version, ExportService::VERSION]));
 		}
+		return $version;
 	}
 
 	/**
@@ -120,14 +125,15 @@ class ImportValidator {
 	/**
 	 * @param array<array-key, mixed> $entry
 	 * @param array<int, true> $functionIds IDs of the functions in the file
+	 * @param int $version format version of the file
 	 * @return array{person: Person, terms: list<Slice>}
 	 * @throws ValidationException
 	 */
-	private function person(array $entry, array $functionIds): array {
+	private function person(array $entry, array $functionIds, int $version): array {
 		$person = $this->persons->build(new PersonInput(
 			$this->string($entry, 'firstName'),
 			$this->string($entry, 'lastName'),
-			$this->optionalString($entry, 'dateOfBirth'),
+			$version < self::OPTIONAL_DATE_OF_BIRTH_SINCE ? $this->string($entry, 'dateOfBirth') : $this->optionalString($entry, 'dateOfBirth'),
 			$this->optionalString($entry, 'notes'),
 			$this->optionalString($entry, 'street'),
 			$this->optionalString($entry, 'streetNumber'),

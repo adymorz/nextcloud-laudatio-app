@@ -87,7 +87,17 @@ final class LifecycleTest extends IntegrationTestCase {
 			['birthday', $nextBirthday($in(12, 30)), 31],
 		], $this->describe($this->events->findByPerson($person->getId())));
 
-		// Removing the date of birth removes the birthdays, the jubilee stays
+		// Last year's birthday as history: the sync keeps past events
+		$pastBirthday = new Event();
+		$pastBirthday->setUid(sprintf('laudatio-birthday-%d-past', $person->getId()));
+		$pastBirthday->setType(Event::TYPE_BIRTHDAY);
+		$pastBirthday->setPersonId($person->getId());
+		$pastBirthday->setEventDate(Dates::anniversary(Dates::addDays($today, 12), -1));
+		$pastBirthday->setOrdinal(29);
+		$pastBirthday->setCreatedAt(time());
+		$this->events->insert($pastBirthday);
+
+		// Removing the date of birth deletes all birthdays, also past ones, the jubilee stays
 		$this->persons->update('admin', $person->getId(), new PersonInput('Test', $person->getLastName(), null, street: 'Main street', city: 'Bern'));
 		$this->assertSame([
 			['jubilee', $in(20), 2],
