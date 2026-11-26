@@ -290,7 +290,8 @@
                         "type": "string"
                     },
                     "dateOfBirth": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "notes": {
                         "type": "string",
@@ -3449,8 +3450,7 @@
                                 "type": "object",
                                 "required": [
                                     "firstName",
-                                    "lastName",
-                                    "dateOfBirth"
+                                    "lastName"
                                 ],
                                 "properties": {
                                     "firstName": {
@@ -3463,7 +3463,9 @@
                                     },
                                     "dateOfBirth": {
                                         "type": "string",
-                                        "description": "Date of birth (YYYY-MM-DD)"
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Date of birth (YYYY-MM-DD), empty if not provided"
                                     },
                                     "notes": {
                                         "type": "string",
@@ -3831,8 +3833,7 @@
                                 "type": "object",
                                 "required": [
                                     "firstName",
-                                    "lastName",
-                                    "dateOfBirth"
+                                    "lastName"
                                 ],
                                 "properties": {
                                     "firstName": {
@@ -3845,7 +3846,9 @@
                                     },
                                     "dateOfBirth": {
                                         "type": "string",
-                                        "description": "Date of birth (YYYY-MM-DD)"
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Date of birth (YYYY-MM-DD), empty if not provided"
                                     },
                                     "notes": {
                                         "type": "string",

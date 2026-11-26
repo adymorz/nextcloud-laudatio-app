@@ -10,6 +10,7 @@ import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, reactive, ref, watch } from 'vue'
@@ -45,8 +46,11 @@ const contact = reactive({
 type ContactField = keyof typeof contact
 const contactFields = Object.keys(contact) as ContactField[]
 const saving = ref(false)
+const form = ref<HTMLFormElement | null>(null)
 
-const valid = computed(() => firstName.value.trim() !== '' && lastName.value.trim() !== '' && dateOfBirth.value !== null)
+const valid = computed(() => firstName.value.trim() !== '' && lastName.value.trim() !== '')
+// Saving then deletes all birthdays of the person, also past ones
+const removingDateOfBirth = computed(() => !!props.person?.dateOfBirth && dateOfBirth.value === null)
 
 watch(open, (isOpen) => {
 	if (isOpen) {
@@ -71,14 +75,16 @@ function optional(value: string): string | null {
  * Creates or updates the person.
  */
 async function save() {
-	if (!valid.value || dateOfBirth.value === null) {
+	// The Save button bypasses the form validation, which catches an
+	// incomplete date: the browser reports it as empty
+	if (!valid.value || !form.value?.reportValidity()) {
 		return
 	}
 	saving.value = true
 	const input: PersonInput = {
 		firstName: firstName.value,
 		lastName: lastName.value,
-		dateOfBirth: toIsoDate(dateOfBirth.value),
+		dateOfBirth: dateOfBirth.value === null ? null : toIsoDate(dateOfBirth.value),
 		notes: optional(notes.value),
 		street: optional(contact.street),
 		streetNumber: optional(contact.streetNumber),
@@ -108,7 +114,7 @@ async function save() {
 		v-model:open="open"
 		:name="person === null ? t('laudatio', 'New person') : t('laudatio', 'Edit person')"
 		size="normal">
-		<form class="form" @submit.prevent="save">
+		<form ref="form" class="form" @submit.prevent="save">
 			<NcTextField v-model="firstName" :label="t('laudatio', 'First name')" required />
 			<NcTextField v-model="lastName" :label="t('laudatio', 'Last name')" required />
 			<NcDateTimePickerNative
@@ -116,8 +122,16 @@ async function save() {
 				v-model="dateOfBirth"
 				type="date"
 				:max="new Date()"
-				:label="t('laudatio', 'Date of birth')"
-				required />
+				:label="t('laudatio', 'Date of birth')" />
+			<p class="form__hint">
+				{{ t('laudatio', 'Voluntary: leave empty if the person doesn\'t want to share it. Without a date of birth, no birthdays are generated.') }}
+			</p>
+			<NcButton v-if="dateOfBirth !== null" variant="tertiary" @click="dateOfBirth = null">
+				{{ t('laudatio', 'Remove date of birth') }}
+			</NcButton>
+			<NcNoteCard v-if="removingDateOfBirth" type="warning">
+				{{ t('laudatio', 'Saving deletes all birthdays of this person, also past ones, so they disappear from "Upcoming" and the calendars. Reminder emails that were already sent cannot be recalled.') }}
+			</NcNoteCard>
 			<div class="form__row form__row--street">
 				<NcTextField v-model="contact.street" :label="t('laudatio', 'Street')" autocomplete="off" />
 				<NcTextField v-model="contact.streetNumber" :label="t('laudatio', 'House number')" autocomplete="off" />
@@ -165,6 +179,11 @@ async function save() {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 3);
+}
+
+.form__hint {
+	margin-top: calc(var(--default-grid-baseline) * -2);
+	color: var(--color-text-maxcontrast);
 }
 
 .form__row {

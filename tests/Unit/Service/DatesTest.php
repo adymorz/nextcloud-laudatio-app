@@ -36,6 +36,15 @@ final class DatesTest extends TestCase {
 		$this->assertNull(Dates::parse($value));
 	}
 
+	public function testEqualsComparesDaysAndNull(): void {
+		$date = Dates::parse('2026-10-27');
+		$this->assertTrue(Dates::equals(null, null));
+		$this->assertFalse(Dates::equals($date, null));
+		$this->assertFalse(Dates::equals(null, $date));
+		$this->assertTrue(Dates::equals($date, new DateTimeImmutable('2026-10-27 23:30:00', new DateTimeZone('Europe/Zurich'))));
+		$this->assertFalse(Dates::equals($date, Dates::parse('2026-10-28')));
+	}
+
 	public function testYearStartAndEnd(): void {
 		$this->assertSame('2026-01-01', Dates::format(Dates::yearStart(2026)));
 		$this->assertSame('2026-12-31', Dates::format(Dates::yearEnd(2026)));

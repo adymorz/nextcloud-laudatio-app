@@ -13,8 +13,8 @@ Requires Nextcloud 34 or 35 (PHP 8.2 or newer). Available in English and German.
 
 ## Features
 
-- **Persons** with date of birth, address, phone numbers, email address and notes, and their **functions** over time (e.g. "Treasurer" from 2021 to 2024, a *term*) in **groups** (e.g. "Board").
-- **Birthdays and anniversaries** are generated automatically for the next 400 days, for every person who currently holds a function.
+- **Persons** with optional date of birth, address, phone numbers, email address and notes, and their **functions** over time (e.g. "Treasurer" from 2021 to 2024, a *term*) in **groups** (e.g. "Board").
+- **Birthdays and anniversaries** are generated automatically for the next 400 days, for every person who currently holds a function (birthdays only for persons with a date of birth).
 - **Yearly gifts**: functions can be marked "One gift per year", so the responsible person is reminded to present one gift per calendar year to everybody holding them.
 - **Calendar**: everybody involved in a group gets a read-only calendar "Birthdays & anniversaries" in the Calendar app and on CalDAV devices, with a reminder before each event (yearly gifts have no fixed day and are not in the calendar).
 - **Reminders**: a Nextcloud notification when an event comes within the lead time (default 14 days), optionally also by email. Every email says why you receive it and how to turn it off. The responsible person gets no reminder for an event that is already marked as congratulated; interested persons still do.
@@ -37,7 +37,7 @@ Access is checked on the server for every request. Persons themselves need no Ne
 
 ### Birthdays and anniversaries
 
-- A **birthday** is generated when the person holds an active function on that day. It goes to all groups of those functions.
+- A **birthday** is generated when the person has a date of birth and holds an active function on that day. It goes to all groups of those functions.
 - An **anniversary** is counted per function from the start of the continuous service period: terms that follow each other without a gap (e.g. a re-election) count as one period. It is generated in the anniversary years (global list, can be overridden per group) while the period is open, or if it ended on or after the anniversary date.
 - Birthdays and period starts on February 29 fall on February 28 in other years.
 - Titles follow the language and role of each user, e.g. "5th anniversary of Anna Muster as Treasurer", "40th birthday of Anna Muster" or, for interested persons, "Geburtstag von Anna Muster (zur Information)".
@@ -76,12 +76,12 @@ Then the administrator imports the file in the app and sets the admin settings a
 
 Laudatio stores personal data of people who usually have no Nextcloud account. What you should know as the organization responsible for that data:
 
-- **What is stored**: first and last name, date of birth, address, phone numbers, email address and free-text notes per person; their terms (function, group, start and end date with their sources, free-text notes); the generated events with their "congratulated" marks; who was already notified about which event; and the audit log (IDs and field names only).
+- **What is stored**: first and last name, date of birth (optional, for persons who don't want to share it), address, phone numbers, email address and free-text notes per person; their terms (function, group, start and end date with their sources, free-text notes); the generated events with their "congratulated" marks; who was already notified about which event; and the audit log (IDs and field names only).
 - **Where**: only in the app's own tables of your Nextcloud database (`laudatio_*`). Nothing is sent to any other server.
 - **Who sees what**: see [Roles](#roles). Date of birth, contact data, notes and the sources of term dates are shown to managers and the responsible persons only, in the app and in its API.
 - **Where data leaves the database**: Nextcloud notifications hold only the event ID and render the title when shown. Reminder emails carry the title (name, age or years of service, function) and the date. The CalDAV calendar carries the title and the date to the devices of the responsible and interested users. The printed data sheet carries everything but the notes of the person: it includes the terms the printing user may see, with their sources and notes (managers all terms, responsible persons those in their groups). The printed overview carries the groups the printing user may see with their responsible users and current persons, the functions of these persons and the start date of functions that begin later. Interested users never get the age. An export carries all persons with their dates of birth, contact data and notes as an unencrypted file to the device of the manager who downloads it; storing that file safely is up to you.
 - **Logging**: the audit log records who created, changed or deleted what and which fields, never the values, and who exported the data. The same entries go to the Nextcloud audit log (admin_audit app) as critical actions. The Nextcloud log contains no personal data of persons.
-- **Deletion**: deleting a person removes their terms, events, notifications and reminders; the audit log keeps the person's ID only. Deleting a function or group requires removing its terms first. After a reorganization, a function can instead be moved to another group together with all its terms. Persons stay until a manager deletes them, there is no automatic retention. Export files are outside the app: a deleted person stays in earlier exports until you delete those files.
+- **Deletion**: deleting a person removes their terms, events, notifications and reminders; the audit log keeps the person's ID only. Removing the date of birth of a person deletes all their birthday events, also past ones, with their notifications; reminder emails that were already sent cannot be recalled. Deleting a function or group requires removing its terms first. After a reorganization, a function can instead be moved to another group together with all its terms. Persons stay until a manager deletes them, there is no automatic retention. Export files are outside the app: a deleted person stays in earlier exports until you delete those files.
 - **Everything at once**: `occ laudatio:purge` deletes all tables, settings, notifications and the background job of the app, see [Uninstalling](#uninstalling).
 
 ## Installation
@@ -214,7 +214,7 @@ The export is a JSON file, written by `ExportService` and read by `ImportValidat
 ```json
 {
 	"format": "laudatio-export",
-	"version": 3,
+	"version": 4,
 	"exportedAt": "2026-11-15",
 	"groups": [
 		{
@@ -257,6 +257,7 @@ The export is a JSON file, written by `ExportService` and read by `ImportValidat
 - `format` identifies the file, `version` is the version of this format. `exportedAt` is informational.
 - A function's `id` only links terms to it within the file; the import assigns new IDs. `functionId` must refer to a function in the file.
 - `jubileeYears: null` means the group uses the global list. Dates are `YYYY-MM-DD`, `endDate: null` means the term is still open. `startDateSource`, `endDateSource` and `notes` of a term are free texts.
+- `dateOfBirth: null` means the person has not shared their date of birth.
 - Values must pass the same rules as the regular input. Keys whose value may be `null` can be left out, all others are required. Unknown keys are ignored.
 
 When the format changes, increase `ExportService::VERSION` and keep reading the older versions in `ImportValidator`, because backups live on. Leave the version 2 sample in `ImportValidatorTest` as it is. Files with a newer version than the app knows are refused, and so are files older than `ExportService::MIN_VERSION`: version 1 was never used in production.

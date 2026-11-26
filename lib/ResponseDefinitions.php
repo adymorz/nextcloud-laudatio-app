@@ -159,7 +159,7 @@ namespace OCA\Laudatio;
  * @psalm-type LaudatioExportPerson = array{
  *     firstName: string,
  *     lastName: string,
- *     dateOfBirth: string,
+ *     dateOfBirth: ?string,
  *     notes: ?string,
  *     street: ?string,
  *     streetNumber: ?string,

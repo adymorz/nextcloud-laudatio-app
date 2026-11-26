@@ -66,7 +66,7 @@ final class ExportImportTest extends IntegrationTestCase {
 		$this->onTearDown(fn () => $this->deleteCopies($groupName . $copySuffix, $lastName . $copySuffix));
 
 		$export = $this->exportOf($groupName, $lastName);
-		$this->assertSame(3, $export['version']);
+		$this->assertSame(4, $export['version']);
 		$this->assertSame('test@example.com', $export['persons'][0]['email']);
 		$this->assertCount(1, $export['groups']);
 		$this->assertCount(1, $export['persons']);
@@ -100,6 +100,37 @@ final class ExportImportTest extends IntegrationTestCase {
 		$this->assertSame(AuditEntry::ACTION_EXPORT, $entry->getAction());
 		$this->assertSame(AuditService::ENTITY_DATA, $entry->getEntityType());
 		$this->assertSame(0, $entry->getEntityId());
+	}
+
+	public function testRoundTripWithoutDateOfBirth(): void {
+		$groupName = $this->uniqueName('Group');
+		$lastName = $this->uniqueName('Person');
+		$copySuffix = '-copy';
+
+		$group = $this->groups->create('admin', $groupName, 'admin', [], null);
+		$this->onTearDown(fn () => $this->groups->delete('admin', $group->getId()));
+		$helper = $this->groups->createFunction('admin', $group->getId(), 'Helper', true);
+		$this->onTearDown(fn () => $this->groups->deleteFunction('admin', $helper->getId()));
+		$person = $this->persons->create('admin', new PersonInput('Test', $lastName));
+		$this->onTearDown(fn () => $this->persons->delete('admin', $person->getId()));
+		$this->persons->addSlice('admin', $person->getId(), new SliceInput($helper->getId(), '2019-01-01'));
+
+		$this->onTearDown(fn () => $this->deleteCopies($groupName . $copySuffix, $lastName . $copySuffix));
+
+		$export = $this->exportOf($groupName, $lastName);
+		$this->assertNull($export['persons'][0]['dateOfBirth']);
+
+		$export['groups'][0]['name'] .= $copySuffix;
+		$export['persons'][0]['lastName'] .= $copySuffix;
+		$this->service(ImportService::class)->write('admin', $this->service(ImportValidator::class)->validate($export));
+
+		$copy = $this->exportOf($groupName . $copySuffix, $lastName . $copySuffix);
+		$this->assertSame($this->withoutFunctionIds($export), $this->withoutFunctionIds($copy));
+
+		$newPerson = $this->findPerson($lastName . $copySuffix);
+		$types = array_map(static fn (Event $event): string => $event->getType(), $this->service(EventMapper::class)->findByPerson($newPerson->getId()));
+		$this->assertNotContains(Event::TYPE_BIRTHDAY, $types);
+		$this->assertContains(Event::TYPE_GIFT, $types);
 	}
 
 	public function testRefusesAnAppWithData(): void {

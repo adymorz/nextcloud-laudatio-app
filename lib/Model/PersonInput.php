@@ -16,7 +16,7 @@ final class PersonInput {
 	public function __construct(
 		public readonly string $firstName,
 		public readonly string $lastName,
-		public readonly string $dateOfBirth,
+		public readonly ?string $dateOfBirth = null,
 		public readonly ?string $notes = null,
 		public readonly ?string $street = null,
 		public readonly ?string $streetNumber = null,

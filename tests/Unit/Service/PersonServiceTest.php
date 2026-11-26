@@ -35,6 +35,7 @@ final class PersonServiceTest extends TestCase {
 	private PersonMapper&MockObject $personMapper;
 	private SliceMapper&MockObject $sliceMapper;
 	private AuditService&MockObject $audit;
+	private EventService&MockObject $eventService;
 	private PersonService $service;
 
 	#[\Override]
@@ -42,6 +43,7 @@ final class PersonServiceTest extends TestCase {
 		$this->personMapper = $this->createMock(PersonMapper::class);
 		$this->sliceMapper = $this->createMock(SliceMapper::class);
 		$this->audit = $this->createMock(AuditService::class);
+		$this->eventService = $this->createMock(EventService::class);
 		$clock = $this->createMock(Clock::class);
 		$clock->method('today')->willReturn(Dates::parse('2026-10-29'));
 		$clock->method('time')->willReturn(1000);
@@ -53,7 +55,7 @@ final class PersonServiceTest extends TestCase {
 			$this->personMapper,
 			$this->sliceMapper,
 			$this->createMock(SliceValidator::class),
-			$this->createMock(EventService::class),
+			$this->eventService,
 			$this->audit,
 			$this->createMock(RecipientService::class),
 			$this->createMock(AccessService::class),
@@ -94,6 +96,67 @@ final class PersonServiceTest extends TestCase {
 	public function testEmptyEmailBecomesNull(): void {
 		$person = $this->service->build(new PersonInput('Anna', 'Muster', '1986-11-01', email: ' '));
 		$this->assertNull($person->getEmail());
+	}
+
+	/**
+	 * @return array<string, array{?string}>
+	 */
+	public static function noDateOfBirth(): array {
+		return [
+			'null' => [null],
+			'empty' => [''],
+			'blank' => [' '],
+		];
+	}
+
+	#[DataProvider('noDateOfBirth')]
+	public function testDateOfBirthIsOptional(?string $dateOfBirth): void {
+		$person = $this->service->build(new PersonInput('Anna', 'Muster', $dateOfBirth));
+		$this->assertNull($person->getDateOfBirth());
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	public static function invalidDatesOfBirth(): array {
+		return [
+			'no valid date' => ['1986-13-01', 'must be a valid date'],
+			'not ISO' => ['01.11.1986', 'must be a valid date'],
+			'before 1900' => ['1899-12-31', 'between 1900 and today'],
+			'tomorrow' => ['2026-10-30', 'between 1900 and today'],
+		];
+	}
+
+	#[DataProvider('invalidDatesOfBirth')]
+	public function testInvalidDateOfBirthIsRejected(string $dateOfBirth, string $message): void {
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$this->service->build(new PersonInput('Anna', 'Muster', $dateOfBirth));
+	}
+
+	public function testRemovingTheDateOfBirthDeletesAllBirthdays(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->once())->method('update');
+		$this->eventService->expects($this->once())->method('deleteBirthdays')->with(1);
+		$this->audit->expects($this->once())->method('log')
+			->with(null, 'update', 'person', 1, ['date_of_birth']);
+		$person = $this->service->update(null, 1, new PersonInput('Anna', 'Muster'));
+		$this->assertNull($person->getDateOfBirth());
+	}
+
+	public function testChangingTheDateOfBirthKeepsTheBirthdays(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->once())->method('update');
+		$this->eventService->expects($this->never())->method('deleteBirthdays');
+		$this->service->update(null, 1, new PersonInput('Anna', 'Muster', '1986-11-02'));
+	}
+
+	public function testUnchangedDateOfBirthWritesNothing(): void {
+		$this->personMapper->method('find')->willReturn($this->storedPerson());
+		$this->personMapper->expects($this->never())->method('update');
+		$this->eventService->expects($this->never())->method('deleteBirthdays');
+		$this->audit->expects($this->never())->method('log');
+		$this->service->update(null, 1, new PersonInput('Anna', 'Muster', '1986-11-01'));
 	}
 
 	public function testInvalidEmailIsRejectedWithAMessage(): void {
@@ -207,6 +270,16 @@ final class PersonServiceTest extends TestCase {
 		$this->sliceMapper->expects($this->never())->method('update');
 		$this->audit->expects($this->never())->method('log');
 		$this->service->updateSlice(null, 5, new SliceInput(10, '2020-01-01', startDateSource: 'Minutes'));
+	}
+
+	private function storedPerson(): Person {
+		$person = new Person();
+		$person->setId(1);
+		$person->setFirstName('Anna');
+		$person->setLastName('Muster');
+		$person->setDateOfBirth(Dates::parse('1986-11-01') ?? throw new \LogicException());
+		$person->resetUpdatedFields();
+		return $person;
 	}
 
 	private function storedSlice(): Slice {

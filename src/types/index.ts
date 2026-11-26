@@ -23,7 +23,7 @@ export type ImportResult = Schemas['ImportResult']
 export interface PersonInput {
 	firstName: string
 	lastName: string
-	dateOfBirth: string
+	dateOfBirth: string | null
 	notes: string | null
 	street: string | null
 	streetNumber: string | null

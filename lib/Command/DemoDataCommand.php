@@ -85,8 +85,9 @@ class DemoDataCommand extends Command {
 		));
 		$this->persons->addSlice(null, $anna->getId(), new SliceInput($president->getId(), $this->ago($today, 10, 10)));
 
-		// Re-elected treasurer: two back-to-back slices count as one period, 5th anniversary in 20 days
-		$beat = $this->persons->create(null, new PersonInput('Beat', 'Beispiel', $this->ago($today, 30, 55)));
+		// Re-elected treasurer: two back-to-back slices count as one period, 5th anniversary in 20 days;
+		// no date of birth, so no birthdays
+		$beat = $this->persons->create(null, new PersonInput('Beat', 'Beispiel'));
 		$reElection = Dates::anniversary(Dates::addDays($today, 20), -3);
 		$this->persons->addSlice(null, $beat->getId(), new SliceInput($treasurer->getId(), $this->ago($today, 20, 5), Dates::format(Dates::addDays($reElection, -1))));
 		$this->persons->addSlice(null, $beat->getId(), new SliceInput(

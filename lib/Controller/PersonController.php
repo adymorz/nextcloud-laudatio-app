@@ -98,7 +98,7 @@ class PersonController extends BaseOCSController {
 	 *
 	 * @param string $firstName First name
 	 * @param string $lastName Last name
-	 * @param string $dateOfBirth Date of birth (YYYY-MM-DD)
+	 * @param string|null $dateOfBirth Date of birth (YYYY-MM-DD), empty if not provided
 	 * @param string|null $notes Free text notes
 	 * @param string|null $street Street
 	 * @param string|null $streetNumber House number
@@ -119,7 +119,7 @@ class PersonController extends BaseOCSController {
 	public function create(
 		string $firstName,
 		string $lastName,
-		string $dateOfBirth,
+		?string $dateOfBirth = null,
 		?string $notes = null,
 		?string $street = null,
 		?string $streetNumber = null,
@@ -147,7 +147,7 @@ class PersonController extends BaseOCSController {
 	 * @param int $id ID of the person
 	 * @param string $firstName First name
 	 * @param string $lastName Last name
-	 * @param string $dateOfBirth Date of birth (YYYY-MM-DD)
+	 * @param string|null $dateOfBirth Date of birth (YYYY-MM-DD), empty if not provided
 	 * @param string|null $notes Free text notes
 	 * @param string|null $street Street
 	 * @param string|null $streetNumber House number
@@ -170,7 +170,7 @@ class PersonController extends BaseOCSController {
 		int $id,
 		string $firstName,
 		string $lastName,
-		string $dateOfBirth,
+		?string $dateOfBirth = null,
 		?string $notes = null,
 		?string $street = null,
 		?string $streetNumber = null,

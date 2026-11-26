@@ -129,6 +129,17 @@ class EventService {
 	}
 
 	/**
+	 * Deletes all birthdays of a person, including past ones, e.g. when the
+	 * date of birth is removed: past birthdays tell the day and the age.
+	 */
+	public function deleteBirthdays(int $personId): void {
+		$this->deleteEvents(array_values(array_filter(
+			$this->eventMapper->findByPerson($personId),
+			static fn (Event $event): bool => $event->getType() === Event::TYPE_BIRTHDAY,
+		)));
+	}
+
+	/**
 	 * @param list<Event> $events
 	 */
 	public function deleteEvents(array $events): void {

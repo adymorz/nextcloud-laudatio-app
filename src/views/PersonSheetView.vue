@@ -41,7 +41,8 @@ const rows = computed(() => {
 	return [
 		{ label: t('laudatio', 'First name'), value: p.firstName },
 		{ label: t('laudatio', 'Last name'), value: p.lastName },
-		{ label: t('laudatio', 'Date of birth'), value: p.dateOfBirth ? formatDate(p.dateOfBirth) : null },
+		// Voluntary: a person who declined to share it is not asked to add it
+		{ label: t('laudatio', 'Date of birth (voluntary)'), value: p.dateOfBirth ? formatDate(p.dateOfBirth) : null },
 		{ label: t('laudatio', 'Street'), value: p.street },
 		{ label: t('laudatio', 'House number'), value: p.streetNumber },
 		{ label: t('laudatio', 'Postal code'), value: p.postalCode },

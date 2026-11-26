@@ -212,6 +212,9 @@ watch(() => props.id, load, { immediate: true })
 					{{ formatDate(person.dateOfBirth) }}
 					<span class="muted">({{ n('laudatio', '%n year old', '%n years old', age(person.dateOfBirth)) }})</span>
 				</dd>
+				<dd v-else>
+					{{ t('laudatio', 'No date of birth') }}
+				</dd>
 				<template v-if="addressLines.length > 0">
 					<dt>{{ t('laudatio', 'Address') }}</dt>
 					<dd class="profile__address">

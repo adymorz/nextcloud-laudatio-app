@@ -19,8 +19,8 @@ use OCA\Laudatio\Model\PlannedEvent;
  * Calculates which events a person should have within a date window. Pure
  * logic, no database access.
  *
- * - Birthdays: only on days the person holds at least one active time slice,
- *   i.e. while they belong to the organization.
+ * - Birthdays: only for persons with a date of birth, on days they hold at
+ *   least one active time slice, i.e. while they belong to the organization.
  * - Jubilees: per continuous service period in a function, on the
  *   anniversaries of its start that are in the jubilee years. Generated while
  *   the period is open or if it ended on or after the jubilee date.
@@ -71,6 +71,9 @@ class EventCalculator {
 	 */
 	private function birthdays(Person $person, array $slices, DateTimeImmutable $from, DateTimeImmutable $to): array {
 		$birth = $person->getDateOfBirth();
+		if ($birth === null) {
+			return [];
+		}
 		$birthYear = (int)$birth->format('Y');
 		$events = [];
 		for ($year = (int)$from->format('Y'); $year <= (int)$to->format('Y'); $year++) {

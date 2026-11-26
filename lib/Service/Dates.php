@@ -47,6 +47,16 @@ final class Dates {
 		return self::format($a) <=> self::format($b);
 	}
 
+	/**
+	 * Same day, or both null.
+	 */
+	public static function equals(?DateTimeImmutable $a, ?DateTimeImmutable $b): bool {
+		if ($a === null || $b === null) {
+			return $a === $b;
+		}
+		return self::compare($a, $b) === 0;
+	}
+
 	public static function addDays(DateTimeImmutable $date, int $days): DateTimeImmutable {
 		$interval = new \DateInterval('P' . abs($days) . 'D');
 		$normalized = self::normalize($date);
