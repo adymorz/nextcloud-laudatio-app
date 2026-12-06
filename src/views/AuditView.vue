@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import type { AuditEntry } from '../types'
 
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -22,7 +22,7 @@ const entries = ref<AuditEntry[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
-// An address export writes one entry per person, hidden unless asked for
+// An address export writes one entry for the export, always shown, and one per person, hidden unless asked for
 const showAddressExports = ref(false)
 // Only the response to the latest request is shown
 let latestRequest = 0
@@ -68,6 +68,25 @@ const fieldLabels: Record<string, string> = {
 	jubilee_years: t('laudatio', 'Anniversary years'),
 	group_id: t('laudatio', 'Group'),
 	yearly_gift: t('laudatio', 'One gift per year'),
+}
+
+/**
+ * @param entry An entry of the log
+ * @return What the entry is about, without the name of the object
+ */
+function objectType(entry: AuditEntry): string {
+	if (entry.entityType === 'addresses') {
+		// The entity ID of an address export is the number of exported persons
+		return n('laudatio', 'Addresses of %n person', 'Addresses of %n persons', entry.entityId)
+	}
+	return entityTypes[entry.entityType] ?? entry.entityType
+}
+
+/**
+ * @param entry An entry of the log
+ */
+function hasObject(entry: AuditEntry): boolean {
+	return entry.entityType !== 'data' && entry.entityType !== 'addresses'
 }
 
 /**
@@ -117,7 +136,7 @@ watch(showAddressExports, () => {
 			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values.') }}
 		</p>
 		<NcCheckboxRadioSwitch v-model="showAddressExports" type="switch">
-			{{ t('laudatio', 'Show address exports (one entry per exported person)') }}
+			{{ t('laudatio', 'Show each exported person') }}
 		</NcCheckboxRadioSwitch>
 
 		<table v-if="entries.length > 0" class="audit">
@@ -136,9 +155,9 @@ watch(showAddressExports, () => {
 					<td>{{ entry.actor?.displayName ?? t('laudatio', 'System') }}</td>
 					<td>{{ actions[entry.action] ?? entry.action }}</td>
 					<td>
-						{{ entityTypes[entry.entityType] ?? entry.entityType }}
+						{{ objectType(entry) }}
 						<span v-if="entry.entityLabel">{{ entry.entityLabel }}</span>
-						<span v-else-if="entry.entityType !== 'data'" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
+						<span v-else-if="hasObject(entry)" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
 					</td>
 					<td class="muted">
 						{{ fieldList(entry.changedFields) }}

@@ -67,6 +67,18 @@ final class XlsxWriterTest extends TestCase {
 		$this->assertStringContainsString('<c r="AB1"', self::unzip($bytes)['xl/worksheets/sheet1.xml']);
 	}
 
+	public function testExcelDoesNotFlagNumbersStoredAsText(): void {
+		$xml = self::unzip($this->writer->write('Sheet', [['A', 'B', 'C', 'D', 'E', 'F', 'G'], ['01067', '', '', '', '', '', '7']]))['xl/worksheets/sheet1.xml'];
+		$sheet = new \SimpleXMLElement($xml);
+		// The whole columns, also for values typed later
+		$this->assertSame('A1:G1048576', (string)$sheet->ignoredErrors->ignoredError['sqref']);
+		$this->assertSame('1', (string)$sheet->ignoredErrors->ignoredError['numberStoredAsText']);
+		// The schema of the worksheet wants it after the cell data
+		$this->assertStringContainsString('</sheetData><ignoredErrors>', $xml);
+
+		$this->assertStringNotContainsString('ignoredErrors', self::unzip($this->writer->write('Sheet', []))['xl/worksheets/sheet1.xml']);
+	}
+
 	public function testRemovesWhatXmlDoesNotAllow(): void {
 		$bytes = $this->writer->write('Sheet', [['A' . "\x01" . 'B' . "\x1F" . 'C', "broken \xFF utf-8"]]);
 		$this->assertSame([['ABC', "broken \u{FFFD} utf-8"]], self::cells($bytes));

@@ -40,7 +40,7 @@ class AuditController extends BaseOCSController {
 	 *
 	 * @param int $limit Number of entries, 1 to 200
 	 * @param int $offset Number of entries to skip
-	 * @param bool $addressExports Whether to include the entries of address exports, one per exported person
+	 * @param bool $addressExports Whether to include an entry for each person of an address export; the entry for the whole export (entity type addresses, with the number of persons as entity ID) is always included
 	 * @return DataResponse<Http::STATUS_OK, LaudatioAuditPage, array{}>
 	 * @throws OCSForbiddenException Not a manager
 	 *

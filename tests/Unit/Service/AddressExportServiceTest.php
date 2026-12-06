@@ -69,7 +69,7 @@ final class AddressExportServiceTest extends TestCase {
 		$this->assertStringContainsString('<sheet name="Adressen" ', self::unzip($file)['xl/workbook.xml']);
 	}
 
-	public function testEveryExportedPersonIsAudited(): void {
+	public function testTheExportAndEveryExportedPersonAreAudited(): void {
 		$this->persons->method('findAll')->willReturn([$this->person(12, 'Anna', 'Muster'), $this->person(13, 'Beat', 'Beispiel')]);
 		$calls = [];
 		$this->audit->expects($this->exactly(2))->method('log')->willReturnCallback(
@@ -77,13 +77,20 @@ final class AddressExportServiceTest extends TestCase {
 				$calls[] = [$actor, $action, $entityType, $entityId, $fields];
 			},
 		);
+		$this->audit->expects($this->once())->method('logAddressExport')->willReturnCallback(
+			static function (string $actor, int $count, array $fields) use (&$calls): void {
+				$calls[] = [$actor, 'whole export', $count, $fields];
+			},
+		);
 
 		$this->service->export('manager', [13, 12, 99]);
 
 		$fields = ['first_name', 'last_name', 'street', 'street_number', 'postal_code', 'city', 'country'];
+		// The entry for the whole export comes last, so it is the newest
 		$this->assertSame([
 			['manager', 'export', 'person', 13, $fields],
 			['manager', 'export', 'person', 12, $fields],
+			['manager', 'whole export', 2, $fields],
 		], $calls);
 	}
 
@@ -107,6 +114,7 @@ final class AddressExportServiceTest extends TestCase {
 	public function testRejectsInvalidIds(array $ids, string $message): void {
 		$this->persons->expects($this->never())->method('findAll');
 		$this->audit->expects($this->never())->method('log');
+		$this->audit->expects($this->never())->method('logAddressExport');
 		$this->expectException(ValidationException::class);
 		$this->expectExceptionMessage($message);
 		$this->service->export('manager', $ids);

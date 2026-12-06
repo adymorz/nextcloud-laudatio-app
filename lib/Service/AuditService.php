@@ -26,6 +26,8 @@ class AuditService {
 	public const ENTITY_FUNCTION = 'function';
 	/** All master data at once, with entity ID 0 */
 	public const ENTITY_DATA = 'data';
+	/** One address export, with the number of exported persons as entity ID */
+	public const ENTITY_ADDRESSES = 'addresses';
 
 	public function __construct(
 		private AuditMapper $mapper,
@@ -40,6 +42,42 @@ class AuditService {
 	 * @param list<string> $changedFields
 	 */
 	public function log(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields = []): void {
+		$this->insert($actorUid, $action, $entityType, $entityId, $changedFields);
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Laudatio: "%s" performed %s on %s #%s (fields: %s)',
+			[
+				'actor' => $actorUid ?? 'system',
+				'action' => $action,
+				'entityType' => $entityType,
+				'entityId' => (string)$entityId,
+				'fields' => $this->fieldList($changedFields),
+			],
+		));
+	}
+
+	/**
+	 * One entry for a whole address export, shown even while the entries of
+	 * the exported persons are hidden.
+	 *
+	 * @param int $count number of exported persons
+	 * @param list<string> $fields database names of the exported fields
+	 */
+	public function logAddressExport(string $actorUid, int $count, array $fields): void {
+		$this->insert($actorUid, AuditEntry::ACTION_EXPORT, self::ENTITY_ADDRESSES, $count, $fields);
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Laudatio: "%s" exported the addresses of %s persons (fields: %s)',
+			[
+				'actor' => $actorUid,
+				'count' => (string)$count,
+				'fields' => $this->fieldList($fields),
+			],
+		));
+	}
+
+	/**
+	 * @param list<string> $changedFields
+	 */
+	private function insert(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields): void {
 		$entry = new AuditEntry();
 		$entry->setActorUid($actorUid);
 		$entry->setAction($action);
@@ -48,21 +86,17 @@ class AuditService {
 		$entry->setChangedFields($changedFields === [] ? null : json_encode($changedFields, JSON_THROW_ON_ERROR));
 		$entry->setCreatedAt($this->clock->time());
 		$this->mapper->insert($entry);
-
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Laudatio: "%s" performed %s on %s #%s (fields: %s)',
-			[
-				'actor' => $actorUid ?? 'system',
-				'action' => $action,
-				'entityType' => $entityType,
-				'entityId' => (string)$entityId,
-				'fields' => $changedFields === [] ? '-' : implode(', ', $changedFields),
-			],
-		));
 	}
 
 	/**
-	 * @param bool $withAddressExports false to leave out the entries of address exports, one per exported person
+	 * @param list<string> $fields
+	 */
+	private function fieldList(array $fields): string {
+		return $fields === [] ? '-' : implode(', ', $fields);
+	}
+
+	/**
+	 * @param bool $withAddressExports false to leave out the entries for each person of an address export
 	 * @return list<AuditEntry>
 	 */
 	public function findPage(int $limit, int $offset, bool $withAddressExports): array {

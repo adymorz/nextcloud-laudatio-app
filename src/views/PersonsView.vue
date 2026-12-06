@@ -35,6 +35,10 @@ interface Period {
 // The server accepts these years; others also appear while a year is typed
 const MIN_YEAR = 1900
 const MAX_YEAR = 2200
+// Typing a year in a date field gives 0002, 0020, 0202 and then 2025
+const COMPLETE_YEAR = 1000
+// Longest part of the search in the name of an exported file
+const FILE_NAME_SEARCH_LENGTH = 40
 // Milliseconds after the last change of a date before the list is loaded
 const RELOAD_DELAY = 300
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -47,6 +51,8 @@ const search = ref('')
 // Persons active on activeFrom, or on at least one day until activeTo
 const activeFrom = ref<Date | null>(null)
 const activeTo = ref<Date | null>(null)
+// The date field with the cursor, whose year may still be typed
+const focusedField = ref<'from' | 'to' | null>(null)
 // The period of the loaded list, null for all persons, undefined while no list is loaded
 const loadedPeriod = ref<Period | null | undefined>(undefined)
 const exporting = ref(false)
@@ -67,22 +73,32 @@ function plausibleDate(date: Date | null): string | null {
 	return year >= MIN_YEAR && year <= MAX_YEAR ? toIsoDate(date) : null
 }
 
+/**
+ * @param field A date field
+ * @param date Its date
+ * @return Whether its year is still being typed, so it is not wrong yet
+ */
+function yearBeingTyped(field: 'from' | 'to', date: Date | null): boolean {
+	return focusedField.value === field && date !== null && date.getFullYear() < COMPLETE_YEAR
+}
+
 const fromDate = computed(() => plausibleDate(activeFrom.value))
 const toDate = computed(() => plausibleDate(activeTo.value))
 
-const fromError = computed(() => activeFrom.value !== null && fromDate.value === null
-	? t('laudatio', 'Enter a date between 1900 and 2200.')
-	: '')
-
+const fromValid = computed(() => activeFrom.value === null || fromDate.value !== null)
 // The end only counts together with a start
+const toInRange = computed(() => activeFrom.value === null || activeTo.value === null || toDate.value !== null)
+const toInOrder = computed(() => fromDate.value === null || toDate.value === null || toDate.value >= fromDate.value)
+
+const fromError = computed(() => fromValid.value || yearBeingTyped('from', activeFrom.value)
+	? ''
+	: t('laudatio', 'Enter a date between 1900 and 2200.'))
+
 const toError = computed(() => {
-	if (activeFrom.value === null || activeTo.value === null) {
-		return ''
-	}
-	if (toDate.value === null) {
+	if (!toInRange.value && !yearBeingTyped('to', activeTo.value)) {
 		return t('laudatio', 'Enter a date between 1900 and 2200.')
 	}
-	if (fromDate.value !== null && toDate.value < fromDate.value) {
+	if (!toInOrder.value) {
 		return t('laudatio', 'The end must not be before the start.')
 	}
 	return ''
@@ -90,7 +106,7 @@ const toError = computed(() => {
 
 // The period the date fields describe, undefined while one of them is incomplete or invalid
 const period = computed<Period | null | undefined>(() => {
-	if (fromError.value !== '' || toError.value !== '') {
+	if (!fromValid.value || !toInRange.value || !toInOrder.value) {
 		return undefined
 	}
 	if (fromDate.value === null) {
@@ -149,7 +165,8 @@ const functionsHeader = computed(() => {
 	return loaded.from === loaded.to ? t('laudatio', 'Functions on that day') : t('laudatio', 'Functions in the period')
 })
 
-// How many persons the list shows and how the dates were understood
+// How many persons the list shows and how the dates were understood. Others
+// than managers only see the current members of their groups, also with dates.
 const summary = computed(() => {
 	const count = filtered.value.length
 	const loaded = loadedPeriod.value
@@ -157,9 +174,15 @@ const summary = computed(() => {
 		return n('laudatio', '%n person', '%n persons', count)
 	}
 	if (loaded.from === loaded.to) {
-		return n('laudatio', '%n person with a function on {date}', '%n persons with a function on {date}', count, { date: formatDate(loaded.from) }, PLAIN)
+		const day = { date: formatDate(loaded.from) }
+		return me.isManager
+			? n('laudatio', '%n person with a function on {date}', '%n persons with a function on {date}', count, day, PLAIN)
+			: n('laudatio', '%n person with a function on {date}, among the current members of your groups', '%n persons with a function on {date}, among the current members of your groups', count, day, PLAIN)
 	}
-	return n('laudatio', '%n person with a function between {from} and {to}', '%n persons with a function between {from} and {to}', count, { from: formatDate(loaded.from), to: formatDate(loaded.to) }, PLAIN)
+	const days = { from: formatDate(loaded.from), to: formatDate(loaded.to) }
+	return me.isManager
+		? n('laudatio', '%n person with a function between {from} and {to}', '%n persons with a function between {from} and {to}', count, days, PLAIN)
+		: n('laudatio', '%n person with a function between {from} and {to}, among the current members of your groups', '%n persons with a function between {from} and {to}, among the current members of your groups', count, days, PLAIN)
 })
 
 // The export takes the list as shown, so it must be loaded for the dates in the fields
@@ -205,15 +228,20 @@ async function load() {
 }
 
 /**
+ * E.g. laudatio-addresses-active-2024-06-01-Treasurer.xlsx
+ *
  * @param loaded Period of the exported list
+ * @param query Search of the exported list
  */
-function exportFileName(loaded: Period | null): string {
+function exportFileName(loaded: Period | null, query: string): string {
+	let name = 'laudatio-addresses-'
 	if (loaded === null) {
-		return `laudatio-addresses-${toIsoDate(new Date())}.xlsx`
+		name += toIsoDate(new Date())
+	} else {
+		name += loaded.from === loaded.to ? `active-${loaded.from}` : `active-${loaded.from}-to-${loaded.to}`
 	}
-	return loaded.from === loaded.to
-		? `laudatio-addresses-active-${loaded.from}.xlsx`
-		: `laudatio-addresses-active-${loaded.from}-to-${loaded.to}.xlsx`
+	const words = query.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, FILE_NAME_SEARCH_LENGTH).replace(/^-+|-+$/g, '')
+	return `${name}${words === '' ? '' : '-' + words}.xlsx`
 }
 
 /**
@@ -223,15 +251,17 @@ function exportFileName(loaded: Period | null): string {
 async function exportAddresses() {
 	const list = filtered.value
 	const loaded = loadedPeriod.value
+	const query = search.value
 	if (!canExport.value || loaded === undefined) {
 		return
 	}
-	const withoutAddress = list.filter((person) => !person.street && !person.postalCode && !person.city).length
+	// A letter needs at least these; house number and country are optional
+	const incomplete = list.filter((person) => !person.street || !person.postalCode || !person.city).length
 	const confirmed = await showConfirmation({
 		name: t('laudatio', 'Export addresses'),
 		text: [
 			n('laudatio', 'Export the names and postal addresses of %n person?', 'Export the names and postal addresses of %n persons?', list.length),
-			...(withoutAddress > 0 ? [n('laudatio', '%n of them has no address.', '%n of them have no address.', withoutAddress)] : []),
+			...(incomplete > 0 ? [n('laudatio', '%n of them has no complete address (street, postal code and city).', '%n of them have no complete address (street, postal code and city).', incomplete)] : []),
 			t('laudatio', 'Every exported person is recorded in the audit log.'),
 		].join(' '),
 		labelConfirm: t('laudatio', 'Export addresses'),
@@ -243,7 +273,7 @@ async function exportAddresses() {
 	exporting.value = true
 	try {
 		const { file } = await api.exportAddresses(list.map((person) => person.id))
-		downloadFile(decodeBase64(file), XLSX_TYPE, exportFileName(loaded))
+		downloadFile(decodeBase64(file), XLSX_TYPE, exportFileName(loaded, query))
 	} catch (error) {
 		showErrorText(errorMessage(error))
 	} finally {
@@ -268,6 +298,14 @@ function onCreated(person: PersonDetail) {
 
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(reloadTimer))
+// An end without a start is ignored, so it goes with the start. The date field
+// only gives null when it is completely empty: while a date is partly deleted
+// or typed, it keeps the last complete date.
+watch(activeFrom, (value) => {
+	if (value === null) {
+		activeTo.value = null
+	}
+})
 // Typing a date changes it with every digit: wait a moment, and skip incomplete dates
 watch(() => periodKey(period.value), (key) => {
 	clearTimeout(reloadTimer)
@@ -321,7 +359,9 @@ watch(() => periodKey(period.value), (key) => {
 				type="date"
 				:error="fromError !== ''"
 				:helper-text="fromError"
-				:label="t('laudatio', 'Active on or from')" />
+				:label="t('laudatio', 'Active on or from')"
+				@focus="focusedField = 'from'"
+				@blur="focusedField = null" />
 			<NcDateTimePickerNative
 				id="laudatio-persons-active-to"
 				v-model="activeTo"
@@ -331,7 +371,9 @@ watch(() => periodKey(period.value), (key) => {
 				:disabled="activeFrom === null"
 				:error="toError !== ''"
 				:helper-text="toError"
-				:label="t('laudatio', 'Active until')" />
+				:label="t('laudatio', 'Active until')"
+				@focus="focusedField = 'to'"
+				@blur="focusedField = null" />
 			<NcButton
 				v-if="activeFrom !== null || activeTo !== null"
 				class="view__clear"
@@ -353,16 +395,16 @@ watch(() => periodKey(period.value), (key) => {
 				<NcIconSvgWrapper :path="mdiAccountMultiple" />
 			</template>
 		</NcEmptyContent>
-		<NcEmptyContent v-else-if="filtered.length === 0" :name="t('laudatio', 'No persons match your filters')">
-			<template #icon>
-				<NcIconSvgWrapper :path="mdiMagnify" />
-			</template>
-		</NcEmptyContent>
 		<template v-else>
 			<p class="view__summary muted">
 				{{ summary }}
 			</p>
-			<table class="persons">
+			<NcEmptyContent v-if="filtered.length === 0" :name="t('laudatio', 'No persons match your filters')">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiMagnify" />
+				</template>
+			</NcEmptyContent>
+			<table v-else class="persons">
 				<thead>
 					<tr>
 						<th>{{ t('laudatio', 'Name') }}</th>

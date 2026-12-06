@@ -17,7 +17,7 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<AuditEntry>
  */
 class AuditMapper extends QBMapper {
-	/** Entity type of the entries an address export writes, one per person */
+	/** Entity type of the entries an address export writes for each person, besides the one for the whole export */
 	private const ADDRESS_EXPORT_ENTITY = 'person';
 
 	public function __construct(IDBConnection $db) {
@@ -25,7 +25,7 @@ class AuditMapper extends QBMapper {
 	}
 
 	/**
-	 * @param bool $withAddressExports false to leave out the entries of address exports
+	 * @param bool $withAddressExports false to leave out the entries for each person of an address export
 	 * @return list<AuditEntry> newest first
 	 */
 	public function findPage(int $limit, int $offset, bool $withAddressExports = true): array {
@@ -41,7 +41,7 @@ class AuditMapper extends QBMapper {
 	}
 
 	/**
-	 * @param bool $withAddressExports false to leave out the entries of address exports
+	 * @param bool $withAddressExports false to leave out the entries for each person of an address export
 	 */
 	public function countAll(bool $withAddressExports = true): int {
 		$qb = $this->db->getQueryBuilder();

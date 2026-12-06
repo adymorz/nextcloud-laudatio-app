@@ -550,7 +550,7 @@ export interface operations {
                 limit?: number;
                 /** @description Number of entries to skip */
                 offset?: number;
-                /** @description Whether to include the entries of address exports, one per exported person */
+                /** @description Whether to include an entry for each person of an address export; the entry for the whole export (entity type addresses, with the number of persons as entity ID) is always included */
                 addressExports?: boolean;
             };
             header: {

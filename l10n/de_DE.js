@@ -184,7 +184,7 @@ OC.L10N.register(
         "Send reminder emails by default (users can change this in the settings of the app)": "Erinnerungen standardmäßig per E-Mail senden (Benutzer können dies in den Einstellungen der App ändern)",
         "Set the first date of the period too.": "Geben Sie auch das erste Datum des Zeitraums an.",
         "Settings": "Einstellungen",
-        "Show address exports (one entry per exported person)": "Adressexporte anzeigen (ein Eintrag pro exportierter Person)",
+        "Show each exported person": "Jede exportierte Person anzeigen",
         "Show more": "Mehr anzeigen",
         "Signature": "Unterschrift",
         "Something went wrong. Please try again.": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
@@ -261,13 +261,21 @@ OC.L10N.register(
             "vor %n Tag",
             "vor %n Tagen"
         ],
-        "_%n of them has no address._::_%n of them have no address._": [
-            "%n davon hat keine Adresse.",
-            "%n davon haben keine Adresse."
+        "_%n of them has no complete address (street, postal code and city)._::_%n of them have no complete address (street, postal code and city)._": [
+            "%n davon hat keine vollständige Adresse (Straße, PLZ und Ort).",
+            "%n davon haben keine vollständige Adresse (Straße, PLZ und Ort)."
+        ],
+        "_%n person with a function between {from} and {to}, among the current members of your groups_::_%n persons with a function between {from} and {to}, among the current members of your groups_": [
+            "%n Person mit einer Funktion zwischen {from} und {to}, unter den aktuellen Mitgliedern Ihrer Gruppen",
+            "%n Personen mit einer Funktion zwischen {from} und {to}, unter den aktuellen Mitgliedern Ihrer Gruppen"
         ],
         "_%n person with a function between {from} and {to}_::_%n persons with a function between {from} and {to}_": [
             "%n Person mit einer Funktion zwischen {from} und {to}",
             "%n Personen mit einer Funktion zwischen {from} und {to}"
+        ],
+        "_%n person with a function on {date}, among the current members of your groups_::_%n persons with a function on {date}, among the current members of your groups_": [
+            "%n Person mit einer Funktion am {date}, unter den aktuellen Mitgliedern Ihrer Gruppen",
+            "%n Personen mit einer Funktion am {date}, unter den aktuellen Mitgliedern Ihrer Gruppen"
         ],
         "_%n person with a function on {date}_::_%n persons with a function on {date}_": [
             "%n Person mit einer Funktion am {date}",
@@ -280,6 +288,10 @@ OC.L10N.register(
         "_%n year old_::_%n years old_": [
             "%n Jahr alt",
             "%n Jahre alt"
+        ],
+        "_Addresses of %n person_::_Addresses of %n persons_": [
+            "Adressen von %n Person",
+            "Adressen von %n Personen"
         ],
         "_Export the names and postal addresses of %n person?_::_Export the names and postal addresses of %n persons?_": [
             "Namen und Postadressen von %n Person exportieren?",

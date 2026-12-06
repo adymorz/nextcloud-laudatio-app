@@ -21,6 +21,8 @@ namespace OCA\Laudatio\Service;
 class XlsxWriter {
 	private const MIN_WIDTH = 10;
 	private const MAX_WIDTH = 50;
+	/** Rows of a sheet in Excel */
+	private const MAX_ROWS = 1048576;
 	/** Index of the cell formats in styles.xml */
 	private const STYLE_TEXT = 1;
 	private const STYLE_HEADER = 2;
@@ -122,11 +124,20 @@ class XlsxWriter {
 			$data .= '</row>';
 		}
 
+		// Excel would mark every postal code or house number of digits as "Number
+		// stored as text" and offer to convert it, which drops leading zeros
+		$ignoredErrors = $widths === [] ? '' : sprintf(
+			'<ignoredErrors><ignoredError sqref="A1:%s%d" numberStoredAsText="1"/></ignoredErrors>',
+			$this->columnName(count($widths) - 1),
+			self::MAX_ROWS,
+		);
+
 		return $this->xml('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
 			. '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
 			. '<sheetFormatPr defaultRowHeight="15"/>'
 			. ($cols === '' ? '' : '<cols>' . $cols . '</cols>')
 			. '<sheetData>' . $data . '</sheetData>'
+			. $ignoredErrors
 			. '</worksheet>');
 	}
 

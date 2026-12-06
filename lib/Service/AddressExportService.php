@@ -18,8 +18,8 @@ use OCP\IL10N;
 
 /**
  * Exports names and postal addresses of selected persons as an Excel file for
- * letters and mail merge, with every value as text. Each exported person is
- * written to the audit log.
+ * letters and mail merge, with every value as text. The audit log gets one
+ * entry for the export and one for each exported person.
  */
 class AddressExportService {
 	use TTransactional;
@@ -60,6 +60,8 @@ class AddressExportService {
 			foreach ($persons as $person) {
 				$this->audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, $person->getId(), self::FIELDS);
 			}
+			// Last, so the newest entry sums up the export
+			$this->audit->logAddressExport($actor, count($persons), self::FIELDS);
 		}, $this->db);
 		return $file;
 	}

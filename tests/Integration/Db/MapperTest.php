@@ -162,15 +162,17 @@ final class MapperTest extends IntegrationTestCase {
 		$audit->log($actor, AuditEntry::ACTION_UPDATE, AuditService::ENTITY_PERSON, 1, ['street']);
 		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, 1, ['street']);
 		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, 2, ['street']);
+		$audit->logAddressExport($actor, 2, ['street']);
 		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_DATA, 0);
 
 		$ours = static fn (array $entries): array => array_values(array_map(
 			static fn (AuditEntry $entry): string => $entry->getAction() . ' ' . $entry->getEntityType() . ' ' . $entry->getEntityId(),
 			array_filter($entries, static fn (AuditEntry $entry): bool => $entry->getActorUid() === $actor),
 		));
-		$this->assertSame(['export data 0', 'export person 2', 'export person 1', 'update person 1'], $ours($mapper->findPage(4, 0)));
-		$this->assertSame(['export data 0', 'update person 1'], $ours($mapper->findPage(2, 0, false)));
-		$this->assertSame([$countsBefore[0] + 4, $countsBefore[1] + 2], [$mapper->countAll(), $mapper->countAll(false)]);
+		$this->assertSame(['export data 0', 'export addresses 2', 'export person 2', 'export person 1', 'update person 1'], $ours($mapper->findPage(5, 0)));
+		// The entry for the whole address export stays
+		$this->assertSame(['export data 0', 'export addresses 2', 'update person 1'], $ours($mapper->findPage(3, 0, false)));
+		$this->assertSame([$countsBefore[0] + 5, $countsBefore[1] + 3], [$mapper->countAll(), $mapper->countAll(false)]);
 	}
 
 	public function testInterestedUsers(): void {
