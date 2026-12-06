@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\Laudatio\Tests\Integration\Db;
 
+use OCA\Laudatio\Db\AuditEntry;
+use OCA\Laudatio\Db\AuditMapper;
 use OCA\Laudatio\Db\Event;
 use OCA\Laudatio\Db\EventMapper;
 use OCA\Laudatio\Db\Group;
@@ -20,6 +22,7 @@ use OCA\Laudatio\Db\Person;
 use OCA\Laudatio\Db\PersonMapper;
 use OCA\Laudatio\Db\Slice;
 use OCA\Laudatio\Db\SliceMapper;
+use OCA\Laudatio\Service\AuditService;
 use OCA\Laudatio\Service\Dates;
 use OCA\Laudatio\Tests\Integration\IntegrationTestCase;
 
@@ -148,6 +151,26 @@ final class MapperTest extends IntegrationTestCase {
 		$this->assertEqualsCanonicalizing([$inside->getId(), $open->getId(), $elsewhere->getId()], $ours($allGroups, ...$all));
 
 		$this->assertSame([], $this->slices->findPersonIdsActiveBetween($date('2020-03-31'), $date('2020-03-31'), []));
+	}
+
+	public function testAuditLogWithoutAddressExports(): void {
+		$audit = $this->service(AuditService::class);
+		$mapper = $this->service(AuditMapper::class);
+		$actor = $this->uniqueName('manager');
+		// The database of the developer holds other entries
+		$countsBefore = [$mapper->countAll(), $mapper->countAll(false)];
+		$audit->log($actor, AuditEntry::ACTION_UPDATE, AuditService::ENTITY_PERSON, 1, ['street']);
+		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, 1, ['street']);
+		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, 2, ['street']);
+		$audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_DATA, 0);
+
+		$ours = static fn (array $entries): array => array_values(array_map(
+			static fn (AuditEntry $entry): string => $entry->getAction() . ' ' . $entry->getEntityType() . ' ' . $entry->getEntityId(),
+			array_filter($entries, static fn (AuditEntry $entry): bool => $entry->getActorUid() === $actor),
+		));
+		$this->assertSame(['export data 0', 'export person 2', 'export person 1', 'update person 1'], $ours($mapper->findPage(4, 0)));
+		$this->assertSame(['export data 0', 'update person 1'], $ours($mapper->findPage(2, 0, false)));
+		$this->assertSame([$countsBefore[0] + 4, $countsBefore[1] + 2], [$mapper->countAll(), $mapper->countAll(false)]);
 	}
 
 	public function testInterestedUsers(): void {

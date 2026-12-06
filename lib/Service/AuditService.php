@@ -62,13 +62,14 @@ class AuditService {
 	}
 
 	/**
+	 * @param bool $withAddressExports false to leave out the entries of address exports, one per exported person
 	 * @return list<AuditEntry>
 	 */
-	public function findPage(int $limit, int $offset): array {
-		return $this->mapper->findPage($limit, $offset);
+	public function findPage(int $limit, int $offset, bool $withAddressExports): array {
+		return $this->mapper->findPage($limit, $offset, $withAddressExports);
 	}
 
-	public function count(): int {
-		return $this->mapper->countAll();
+	public function count(bool $withAddressExports): int {
+		return $this->mapper->countAll($withAddressExports);
 	}
 }

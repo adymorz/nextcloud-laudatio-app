@@ -17,10 +17,9 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * Exports names and postal addresses of selected persons as a CSV file for
- * spreadsheets and mail merge: separated by semicolons and starting with a
- * byte order mark, so Excel with German or Swiss settings opens it directly.
- * Each exported person is written to the audit log.
+ * Exports names and postal addresses of selected persons as an Excel file for
+ * letters and mail merge, with every value as text. Each exported person is
+ * written to the audit log.
  */
 class AddressExportService {
 	use TTransactional;
@@ -31,6 +30,7 @@ class AddressExportService {
 	public function __construct(
 		private PersonService $persons,
 		private AuditService $audit,
+		private XlsxWriter $xlsx,
 		private IDBConnection $db,
 		private IL10N $l10n,
 	) {
@@ -39,7 +39,7 @@ class AddressExportService {
 	/**
 	 * @param array<array-key, mixed> $personIds person IDs as sent by the client, validated here;
 	 *                                           the rows follow their order, unknown IDs are left out
-	 * @return string the CSV file
+	 * @return string the Excel file (XLSX)
 	 * @throws ValidationException
 	 */
 	public function export(string $actor, array $personIds): string {
@@ -55,13 +55,13 @@ class AddressExportService {
 			}
 		}
 
-		$csv = $this->csv($persons);
+		$file = $this->file($persons);
 		$this->atomic(function () use ($actor, $persons): void {
 			foreach ($persons as $person) {
 				$this->audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, $person->getId(), self::FIELDS);
 			}
 		}, $this->db);
-		return $csv;
+		return $file;
 	}
 
 	/**
@@ -84,12 +84,11 @@ class AddressExportService {
 	}
 
 	/**
-	 * A header line and one line per person as in RFC 4180, with CRLF line
-	 * ends, after a byte order mark.
+	 * An Excel file with a header row and one row per person.
 	 *
 	 * @param list<Person> $persons
 	 */
-	private function csv(array $persons): string {
+	private function file(array $persons): string {
 		$rows = [[
 			$this->l10n->t('First name'),
 			$this->l10n->t('Last name'),
@@ -103,42 +102,13 @@ class AddressExportService {
 			$rows[] = [
 				$person->getFirstName(),
 				$person->getLastName(),
-				$person->getStreet(),
-				$person->getStreetNumber(),
-				$person->getPostalCode(),
-				$person->getCity(),
-				$person->getCountry(),
+				$person->getStreet() ?? '',
+				$person->getStreetNumber() ?? '',
+				$person->getPostalCode() ?? '',
+				$person->getCity() ?? '',
+				$person->getCountry() ?? '',
 			];
 		}
-
-		$handle = fopen('php://temp', 'r+');
-		if ($handle === false) {
-			throw new \RuntimeException('Cannot open a temporary stream');
-		}
-		try {
-			foreach ($rows as $row) {
-				fputcsv($handle, array_map(fn (?string $value): string => $this->cell($value), $row), ';', '"', '', "\r\n");
-			}
-			rewind($handle);
-			$csv = stream_get_contents($handle);
-		} finally {
-			fclose($handle);
-		}
-		if ($csv === false) {
-			throw new \RuntimeException('Cannot read a temporary stream');
-		}
-		return "\u{FEFF}" . $csv;
-	}
-
-	/**
-	 * Spreadsheets run a cell that starts with = + - @ (or a tab or carriage
-	 * return before them) as a formula, so such a value gets a leading apostrophe.
-	 */
-	private function cell(?string $value): string {
-		$value ??= '';
-		if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-			return "'" . $value;
-		}
-		return $value;
+		return $this->xlsx->write($this->l10n->t('Addresses'), $rows);
 	}
 }

@@ -8,8 +8,9 @@ import type { AuditEntry } from '../types'
 
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
 import LoadError from '../components/LoadError.vue'
 import { formatDateTime } from '../dates'
@@ -21,6 +22,10 @@ const entries = ref<AuditEntry[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
+// An address export writes one entry per person, hidden unless asked for
+const showAddressExports = ref(false)
+// Only the response to the latest request is shown
+let latestRequest = 0
 
 const actions: Record<string, string> = {
 	create: t('laudatio', 'created'),
@@ -76,21 +81,33 @@ function fieldList(fields: string[]): string {
  * Loads the next page of entries.
  */
 async function loadMore() {
+	const request = ++latestRequest
 	loading.value = true
 	loadError.value = null
 	try {
-		const page = await api.audit(PAGE_SIZE, entries.value.length)
-		entries.value = [...entries.value, ...page.entries]
-		total.value = page.total
+		const page = await api.audit(PAGE_SIZE, entries.value.length, showAddressExports.value)
+		if (request === latestRequest) {
+			entries.value = [...entries.value, ...page.entries]
+			total.value = page.total
+		}
 	} catch (error) {
-		loadError.value = errorMessage(error)
-		showErrorText(loadError.value)
+		if (request === latestRequest) {
+			loadError.value = errorMessage(error)
+			showErrorText(loadError.value)
+		}
 	} finally {
-		loading.value = false
+		if (request === latestRequest) {
+			loading.value = false
+		}
 	}
 }
 
 onMounted(loadMore)
+watch(showAddressExports, () => {
+	entries.value = []
+	total.value = 0
+	loadMore()
+})
 </script>
 
 <template>
@@ -99,6 +116,9 @@ onMounted(loadMore)
 		<p class="muted">
 			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values.') }}
 		</p>
+		<NcCheckboxRadioSwitch v-model="showAddressExports" type="switch">
+			{{ t('laudatio', 'Show address exports (one entry per exported person)') }}
+		</NcCheckboxRadioSwitch>
 
 		<table v-if="entries.length > 0" class="audit">
 			<thead>

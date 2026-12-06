@@ -80,6 +80,7 @@ namespace OCA\Laudatio;
  *     email: ?string,
  *     sensitiveVisible: bool,
  *     currentFunctions: list<LaudatioSlice>,
+ *     periodFunctions: ?list<LaudatioSlice>,
  * }
  *
  * @psalm-type LaudatioPersonDetail = array{
@@ -99,6 +100,7 @@ namespace OCA\Laudatio;
  *     email: ?string,
  *     sensitiveVisible: bool,
  *     currentFunctions: list<LaudatioSlice>,
+ *     periodFunctions: ?list<LaudatioSlice>,
  *     slices: list<LaudatioSlice>,
  * }
  *
@@ -181,7 +183,7 @@ namespace OCA\Laudatio;
  * }
  *
  * @psalm-type LaudatioAddressExport = array{
- *     csv: string,
+ *     file: string,
  * }
  *
  * @psalm-type LaudatioImportResult = array{

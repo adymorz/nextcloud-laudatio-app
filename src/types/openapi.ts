@@ -182,8 +182,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export the names and postal addresses of persons as a CSV file
-         * @description The file is separated by semicolons and starts with a byte order mark. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log.
+         * Export the names and postal addresses of persons as an Excel file
+         * @description The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log.
          */
         post: operations["import_export-addresses"];
         delete?: never;
@@ -256,7 +256,7 @@ export interface paths {
         /**
          * List the persons visible to the current user
          * @description Managers see all persons, responsible and interested users the current members of their groups. Date of birth, contact data and notes are only included when the user may see them.
-         *     With activeFrom, only persons with a term on that day are listed; with activeTo as well, persons with a term on at least one day of the period. Both days are included. Only terms in groups the user may see count.
+         *     With activeFrom, only persons with a term on that day are listed; with activeTo as well, persons with a term on at least one day of the period. Both days are included. Only terms in groups the user may see count, and periodFunctions holds these terms; without a period it is null.
          */
         get: operations["person-index"];
         put?: never;
@@ -333,7 +333,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AddressExport: {
-            csv: string;
+            file: string;
         };
         AuditEntry: {
             /** Format: int64 */
@@ -490,6 +490,7 @@ export interface components {
             email: string | null;
             sensitiveVisible: boolean;
             currentFunctions: components["schemas"]["Slice"][];
+            periodFunctions: components["schemas"]["Slice"][] | null;
         };
         PersonDetail: {
             /** Format: int64 */
@@ -509,6 +510,7 @@ export interface components {
             email: string | null;
             sensitiveVisible: boolean;
             currentFunctions: components["schemas"]["Slice"][];
+            periodFunctions: components["schemas"]["Slice"][] | null;
             slices: components["schemas"]["Slice"][];
         };
         Slice: {
@@ -548,6 +550,8 @@ export interface operations {
                 limit?: number;
                 /** @description Number of entries to skip */
                 offset?: number;
+                /** @description Whether to include the entries of address exports, one per exported person */
+                addressExports?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -1519,7 +1523,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description CSV file returned */
+            /** @description Excel file returned, encoded as base64 */
             200: {
                 headers: {
                     [name: string]: unknown;

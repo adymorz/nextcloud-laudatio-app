@@ -19,8 +19,9 @@ export function parseIsoDate(value: string): Date {
  * @param date Local date
  */
 export function toIsoDate(date: Date): string {
-	const pad = (value: number) => String(value).padStart(2, '0')
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+	const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+	// The year too, while it is typed in a date field it can have fewer digits
+	return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /**

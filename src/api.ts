@@ -85,7 +85,7 @@ export const api = {
 	events: (days: number) => get<LaudatioEvent[]>('/events', { days }),
 	setGreeted: (id: number, greeted: boolean) => put<LaudatioEvent>(`/events/${id}/greeted`, { greeted }),
 
-	audit: (limit: number, offset: number) => get<AuditPage>('/audit', { limit, offset }),
+	audit: (limit: number, offset: number, addressExports: boolean) => get<AuditPage>('/audit', { limit, offset, addressExports }),
 
 	exportData: () => get<ExportFile>('/export'),
 	exportAddresses: (personIds: number[]) => post<AddressExport>('/export/addresses', { personIds }),

@@ -100,7 +100,7 @@ final class PersonServiceTest extends TestCase {
 		$this->access->method('getVisiblePersonIds')->with('responsible')->willReturn([4]);
 		$this->sliceMapper->expects($this->never())->method('findPersonIdsActiveBetween');
 		$this->personMapper->expects($this->once())->method('findByIds')->with([4])->willReturn([$person]);
-		$this->assertSame([$person], $this->service->findVisible('responsible', null, ''));
+		$this->assertSame([$person], $this->service->findVisible('responsible', null));
 	}
 
 	public function testFindVisibleOnOneDayCountsOnlyVisibleGroups(): void {
@@ -111,7 +111,7 @@ final class PersonServiceTest extends TestCase {
 			->with(Dates::parse('2020-03-01'), Dates::parse('2020-03-01'), [7])
 			->willReturn([5, 9]);
 		$this->personMapper->expects($this->once())->method('findByIds')->with([5])->willReturn([$person]);
-		$this->assertSame([$person], $this->service->findVisible('responsible', '2020-03-01', null));
+		$this->assertSame([$person], $this->service->findVisible('responsible', $this->service->parsePeriod('2020-03-01', null)));
 	}
 
 	public function testFindVisiblePeriodForManager(): void {
@@ -122,7 +122,18 @@ final class PersonServiceTest extends TestCase {
 			->willReturn([]);
 		$this->personMapper->expects($this->never())->method('findAll');
 		$this->personMapper->expects($this->never())->method('findByIds');
-		$this->assertSame([], $this->service->findVisible('manager', '2020-01-01', '2020-12-31'));
+		$this->assertSame([], $this->service->findVisible('manager', $this->service->parsePeriod('2020-01-01', '2020-12-31')));
+	}
+
+	public function testParsePeriod(): void {
+		$this->assertNull($this->service->parsePeriod(null, null));
+		$this->assertNull($this->service->parsePeriod('', ''));
+
+		$day = $this->service->parsePeriod('2020-03-01', '');
+		$this->assertSame(['2020-03-01', '2020-03-01'], [Dates::format($day?->from ?? throw new \LogicException()), Dates::format($day->to)]);
+
+		$period = $this->service->parsePeriod('1900-01-01', '2200-12-31');
+		$this->assertSame(['1900-01-01', '2200-12-31'], [Dates::format($period?->from ?? throw new \LogicException()), Dates::format($period->to)]);
 	}
 
 	/**
@@ -133,17 +144,19 @@ final class PersonServiceTest extends TestCase {
 			'end without start' => [null, '2020-12-31', 'first date'],
 			'invalid start' => ['2020-02-30', null, 'valid dates'],
 			'not ISO' => ['01.03.2020', null, 'valid dates'],
+			'year not padded' => ['2-06-01', null, 'valid dates'],
 			'invalid end' => ['2020-01-01', '2020-13-01', 'valid dates'],
+			'start before 1900' => ['0002-06-01', null, 'between 1900 and 2200'],
+			'end after 2200' => ['2020-01-01', '2201-01-01', 'between 1900 and 2200'],
 			'end before start' => ['2020-03-02', '2020-03-01', 'must not be before'],
 		];
 	}
 
 	#[DataProvider('invalidPeriods')]
-	public function testFindVisibleRejectsInvalidPeriods(?string $from, ?string $to, string $message): void {
-		$this->access->method('getVisiblePersonIds')->willReturn(null);
+	public function testParsePeriodRejectsInvalidPeriods(?string $from, ?string $to, string $message): void {
 		$this->expectException(ValidationException::class);
 		$this->expectExceptionMessage($message);
-		$this->service->findVisible('manager', $from, $to);
+		$this->service->parsePeriod($from, $to);
 	}
 
 	public function testEmptyEmailBecomesNull(): void {

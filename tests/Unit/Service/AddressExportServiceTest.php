@@ -14,6 +14,7 @@ use OCA\Laudatio\Exception\ValidationException;
 use OCA\Laudatio\Service\AddressExportService;
 use OCA\Laudatio\Service\AuditService;
 use OCA\Laudatio\Service\PersonService;
+use OCA\Laudatio\Service\XlsxWriter;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,7 +22,9 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 final class AddressExportServiceTest extends TestCase {
-	private const HEADER = "\u{FEFF}\"First name\";\"Last name\";Street;\"House number\";\"Postal code\";City;Country\r\n";
+	use ReadsXlsx;
+
+	private const HEADER = ['Vorname', 'Nachname', 'Straße', 'Hausnummer', 'PLZ', 'Ort', 'Land'];
 
 	private PersonService&MockObject $persons;
 	private AuditService&MockObject $audit;
@@ -31,41 +34,39 @@ final class AddressExportServiceTest extends TestCase {
 	protected function setUp(): void {
 		$this->persons = $this->createMock(PersonService::class);
 		$this->audit = $this->createMock(AuditService::class);
+		$german = [
+			'First name' => 'Vorname',
+			'Last name' => 'Nachname',
+			'Street' => 'Straße',
+			'House number' => 'Hausnummer',
+			'Postal code' => 'PLZ',
+			'City' => 'Ort',
+			'Country' => 'Land',
+			'Addresses' => 'Adressen',
+		];
 		$l10n = $this->createMock(IL10N::class);
-		$l10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($text, $params));
-		$this->service = new AddressExportService($this->persons, $this->audit, $this->createMock(IDBConnection::class), $l10n);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $params = []): string => vsprintf($german[$text] ?? $text, $params));
+		$this->service = new AddressExportService($this->persons, $this->audit, new XlsxWriter(), $this->createMock(IDBConnection::class), $l10n);
 	}
 
 	public function testExportsNamesAndAddressesInTheOrderOfTheIds(): void {
 		$anna = $this->person(12, 'Anna', 'Muster');
 		$anna->setStreet('Bahnhofstrasse');
-		$anna->setStreetNumber('12a');
-		$anna->setPostalCode('8001');
-		$anna->setCity('Zürich');
-		$beat = $this->person(13, 'Beat', 'Beispiel; "Junior"');
-		$beat->setStreet("c/o Muster\nPostfach");
-		$beat->setCountry('Schweiz');
+		$anna->setStreetNumber('12-14');
+		$anna->setPostalCode('01067');
+		$anna->setCity('Dresden');
+		$anna->setCountry('Deutschland');
+		$beat = $this->person(13, 'Beat', '=Beispiel');
 		$this->persons->expects($this->once())->method('findAll')->with([13, 12, 99])->willReturn([$anna, $beat]);
 
-		$this->assertSame(
-			self::HEADER
-			. "Beat;\"Beispiel; \"\"Junior\"\"\";\"c/o Muster\nPostfach\";;;;Schweiz\r\n"
-			. "Anna;Muster;Bahnhofstrasse;12a;8001;Zürich;\r\n",
-			$this->service->export('manager', [13, 12, 99, 12]),
-		);
-	}
+		$file = $this->service->export('manager', [13, 12, 99, 12]);
 
-	public function testValuesThatLookLikeFormulasAreEscaped(): void {
-		$person = $this->person(12, '=1+1', '-Muster');
-		$person->setStreet('@home');
-		$person->setCity('+41');
-		$person->setCountry('=HYPERLINK("https://example.com")');
-		$this->persons->method('findAll')->willReturn([$person]);
-
-		$this->assertSame(
-			self::HEADER . "'=1+1;'-Muster;'@home;;;'+41;\"'=HYPERLINK(\"\"https://example.com\"\")\"\r\n",
-			$this->service->export('manager', [12]),
-		);
+		$this->assertSame([
+			self::HEADER,
+			['Beat', '=Beispiel', '', '', '', '', ''],
+			['Anna', 'Muster', 'Bahnhofstrasse', '12-14', '01067', 'Dresden', 'Deutschland'],
+		], self::cells($file));
+		$this->assertStringContainsString('<sheet name="Adressen" ', self::unzip($file)['xl/workbook.xml']);
 	}
 
 	public function testEveryExportedPersonIsAudited(): void {
