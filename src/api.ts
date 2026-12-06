@@ -4,6 +4,7 @@
  */
 
 import type {
+	AddressExport,
 	LaudatioEvent,
 	AuditPage,
 	ExportFile,
@@ -61,7 +62,7 @@ async function del(path: string): Promise<void> {
 export const api = {
 	saveSettings: (emailNotifications: boolean) => put<Me>('/me/settings', { emailNotifications }),
 
-	persons: () => get<Person[]>('/persons'),
+	persons: (activeFrom?: string, activeTo?: string) => get<Person[]>('/persons', { activeFrom, activeTo }),
 	person: (id: number) => get<PersonDetail>(`/persons/${id}`),
 	createPerson: (input: PersonInput) => post<PersonDetail>('/persons', input),
 	updatePerson: (id: number, input: PersonInput) => put<PersonDetail>(`/persons/${id}`, input),
@@ -87,6 +88,7 @@ export const api = {
 	audit: (limit: number, offset: number) => get<AuditPage>('/audit', { limit, offset }),
 
 	exportData: () => get<ExportFile>('/export'),
+	exportAddresses: (personIds: number[]) => post<AddressExport>('/export/addresses', { personIds }),
 	importData: (data: unknown) => post<ImportResult>('/import', { data }),
 }
 

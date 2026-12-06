@@ -36,6 +36,7 @@ final class PersonServiceTest extends TestCase {
 	private SliceMapper&MockObject $sliceMapper;
 	private AuditService&MockObject $audit;
 	private EventService&MockObject $eventService;
+	private AccessService&MockObject $access;
 	private PersonService $service;
 
 	#[\Override]
@@ -44,6 +45,7 @@ final class PersonServiceTest extends TestCase {
 		$this->sliceMapper = $this->createMock(SliceMapper::class);
 		$this->audit = $this->createMock(AuditService::class);
 		$this->eventService = $this->createMock(EventService::class);
+		$this->access = $this->createMock(AccessService::class);
 		$clock = $this->createMock(Clock::class);
 		$clock->method('today')->willReturn(Dates::parse('2026-10-29'));
 		$clock->method('time')->willReturn(1000);
@@ -58,7 +60,7 @@ final class PersonServiceTest extends TestCase {
 			$this->eventService,
 			$this->audit,
 			$this->createMock(RecipientService::class),
-			$this->createMock(AccessService::class),
+			$this->access,
 			$clock,
 			$emailValidator,
 			$this->createMock(IDBConnection::class),
@@ -91,6 +93,57 @@ final class PersonServiceTest extends TestCase {
 		$this->assertSame('+41 (0)79 123 45-67', $person->getMobilePhone());
 		$this->assertSame('044/123.45.67', $person->getOtherPhone());
 		$this->assertSame('anna.muster@example.com', $person->getEmail());
+	}
+
+	public function testFindVisibleWithoutPeriodListsAllVisiblePersons(): void {
+		$person = $this->person(4);
+		$this->access->method('getVisiblePersonIds')->with('responsible')->willReturn([4]);
+		$this->sliceMapper->expects($this->never())->method('findPersonIdsActiveBetween');
+		$this->personMapper->expects($this->once())->method('findByIds')->with([4])->willReturn([$person]);
+		$this->assertSame([$person], $this->service->findVisible('responsible', null, ''));
+	}
+
+	public function testFindVisibleOnOneDayCountsOnlyVisibleGroups(): void {
+		$person = $this->person(5);
+		$this->access->method('getVisiblePersonIds')->willReturn([4, 5]);
+		$this->access->method('getVisibleGroupIds')->willReturn([7]);
+		$this->sliceMapper->expects($this->once())->method('findPersonIdsActiveBetween')
+			->with(Dates::parse('2020-03-01'), Dates::parse('2020-03-01'), [7])
+			->willReturn([5, 9]);
+		$this->personMapper->expects($this->once())->method('findByIds')->with([5])->willReturn([$person]);
+		$this->assertSame([$person], $this->service->findVisible('responsible', '2020-03-01', null));
+	}
+
+	public function testFindVisiblePeriodForManager(): void {
+		$this->access->method('getVisiblePersonIds')->willReturn(null);
+		$this->access->method('getVisibleGroupIds')->willReturn(null);
+		$this->sliceMapper->expects($this->once())->method('findPersonIdsActiveBetween')
+			->with(Dates::parse('2020-01-01'), Dates::parse('2020-12-31'), null)
+			->willReturn([]);
+		$this->personMapper->expects($this->never())->method('findAll');
+		$this->personMapper->expects($this->never())->method('findByIds');
+		$this->assertSame([], $this->service->findVisible('manager', '2020-01-01', '2020-12-31'));
+	}
+
+	/**
+	 * @return array<string, array{?string, ?string, string}>
+	 */
+	public static function invalidPeriods(): array {
+		return [
+			'end without start' => [null, '2020-12-31', 'first date'],
+			'invalid start' => ['2020-02-30', null, 'valid dates'],
+			'not ISO' => ['01.03.2020', null, 'valid dates'],
+			'invalid end' => ['2020-01-01', '2020-13-01', 'valid dates'],
+			'end before start' => ['2020-03-02', '2020-03-01', 'must not be before'],
+		];
+	}
+
+	#[DataProvider('invalidPeriods')]
+	public function testFindVisibleRejectsInvalidPeriods(?string $from, ?string $to, string $message): void {
+		$this->access->method('getVisiblePersonIds')->willReturn(null);
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$this->service->findVisible('manager', $from, $to);
 	}
 
 	public function testEmptyEmailBecomesNull(): void {
@@ -279,6 +332,12 @@ final class PersonServiceTest extends TestCase {
 		$person->setLastName('Muster');
 		$person->setDateOfBirth(Dates::parse('1986-11-01') ?? throw new \LogicException());
 		$person->resetUpdatedFields();
+		return $person;
+	}
+
+	private function person(int $id): Person {
+		$person = new Person();
+		$person->setId($id);
 		return $person;
 	}
 

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The person list can be filtered with "Active on or from" and "Active until" to the persons who held a function on that day or on at least one day of the period
+- Managers export the names and postal addresses of the persons in the person list, with the search and the dates applied, with "Export addresses" as a CSV file that opens directly in Excel; the audit log records every exported person
+
 ### Changed
 
 - The date of birth of persons is optional, for persons who don't want to share it; removing it deletes all their birthdays, also past ones, and export files can only be imported by this version or newer

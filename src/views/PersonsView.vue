@@ -6,19 +6,21 @@
 <script setup lang="ts">
 import type { Person, PersonDetail } from '../types'
 
-import { mdiAccountMultiple, mdiMagnify, mdiPlus } from '@mdi/js'
+import { mdiAccountMultiple, mdiDownload, mdiMagnify, mdiPlus } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../api'
 import LoadError from '../components/LoadError.vue'
 import PersonDialog from '../components/PersonDialog.vue'
-import { formatDate } from '../dates'
+import { formatDate, toIsoDate } from '../dates'
+import { downloadFile } from '../download'
 import { me } from '../store'
 import { showErrorText } from '../toast'
 
@@ -27,7 +29,13 @@ const persons = ref<Person[]>([])
 const loading = ref(true)
 const loadError = ref<string | null>(null)
 const search = ref('')
+// Persons active on activeFrom, or on at least one day until activeTo
+const activeFrom = ref<Date | null>(null)
+const activeTo = ref<Date | null>(null)
+const exporting = ref(false)
 const dialogOpen = ref(false)
+// Only the response to the latest request is shown
+let latestRequest = 0
 
 const filtered = computed(() => {
 	const query = search.value.trim().toLocaleLowerCase()
@@ -41,19 +49,53 @@ const filtered = computed(() => {
 const showDateOfBirth = computed(() => persons.value.some((person) => person.sensitiveVisible))
 
 /**
- * Loads all visible persons.
+ * Loads the visible persons, those active in the period if one is set.
  */
 async function load() {
+	const request = ++latestRequest
 	loading.value = true
 	loadError.value = null
 	try {
-		persons.value = await api.persons()
+		const from = activeFrom.value === null ? undefined : toIsoDate(activeFrom.value)
+		const to = activeFrom.value === null || activeTo.value === null ? undefined : toIsoDate(activeTo.value)
+		const result = await api.persons(from, to)
+		if (request === latestRequest) {
+			persons.value = result
+		}
 	} catch (error) {
-		loadError.value = errorMessage(error)
-		showErrorText(loadError.value)
+		if (request === latestRequest) {
+			loadError.value = errorMessage(error)
+			showErrorText(loadError.value)
+		}
 	} finally {
-		loading.value = false
+		if (request === latestRequest) {
+			loading.value = false
+		}
 	}
+}
+
+/**
+ * Downloads the names and postal addresses of the persons in the list as a
+ * CSV file.
+ */
+async function exportAddresses() {
+	exporting.value = true
+	try {
+		const { csv } = await api.exportAddresses(filtered.value.map((person) => person.id))
+		downloadFile(csv, 'text/csv;charset=utf-8', `laudatio-addresses-${toIsoDate(new Date())}.csv`)
+	} catch (error) {
+		showErrorText(errorMessage(error))
+	} finally {
+		exporting.value = false
+	}
+}
+
+/**
+ * Removes the period, the list shows all persons again.
+ */
+function clearDates() {
+	activeFrom.value = null
+	activeTo.value = null
 }
 
 /**
@@ -64,36 +106,75 @@ function onCreated(person: PersonDetail) {
 }
 
 onMounted(load)
+watch([activeFrom, activeTo], ([from, to]) => {
+	// The end of the period only counts together with its start, and not before it
+	if (to !== null && (from === null || toIsoDate(to) < toIsoDate(from))) {
+		activeTo.value = null
+		return
+	}
+	load()
+})
 </script>
 
 <template>
 	<div class="view">
 		<div class="view__header">
 			<h2>{{ t('laudatio', 'Persons') }}</h2>
-			<NcButton v-if="me.isManager" variant="primary" @click="dialogOpen = true">
-				<template #icon>
-					<NcIconSvgWrapper :path="mdiPlus" />
-				</template>
-				{{ t('laudatio', 'New person') }}
-			</NcButton>
+			<div v-if="me.isManager" class="view__actions">
+				<NcButton
+					:disabled="loading || exporting || filtered.length === 0"
+					:title="t('laudatio', 'Names and postal addresses of the persons in the list as a CSV file')"
+					@click="exportAddresses">
+					<template #icon>
+						<NcLoadingIcon v-if="exporting" :size="20" />
+						<NcIconSvgWrapper v-else :path="mdiDownload" />
+					</template>
+					{{ t('laudatio', 'Export addresses') }}
+				</NcButton>
+				<NcButton variant="primary" @click="dialogOpen = true">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiPlus" />
+					</template>
+					{{ t('laudatio', 'New person') }}
+				</NcButton>
+			</div>
 		</div>
 
-		<NcTextField
-			v-model="search"
-			class="view__search"
-			:label="t('laudatio', 'Search by name, function or group')"
-			trailing-button-icon="close"
-			:show-trailing-button="search !== ''"
-			@trailing-button-click="search = ''">
-			<template #icon>
-				<NcIconSvgWrapper :path="mdiMagnify" />
-			</template>
-		</NcTextField>
+		<div class="view__filters">
+			<NcTextField
+				v-model="search"
+				class="view__search"
+				:label="t('laudatio', 'Search by name, function or group')"
+				trailing-button-icon="close"
+				:show-trailing-button="search !== ''"
+				@trailing-button-click="search = ''">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiMagnify" />
+				</template>
+			</NcTextField>
+			<NcDateTimePickerNative
+				id="laudatio-persons-active-from"
+				v-model="activeFrom"
+				class="view__date"
+				type="date"
+				:label="t('laudatio', 'Active on or from')" />
+			<NcDateTimePickerNative
+				id="laudatio-persons-active-to"
+				v-model="activeTo"
+				class="view__date"
+				type="date"
+				:min="activeFrom"
+				:disabled="activeFrom === null"
+				:label="t('laudatio', 'Active until')" />
+			<NcButton v-if="activeFrom !== null" variant="tertiary" @click="clearDates">
+				{{ t('laudatio', 'Clear dates') }}
+			</NcButton>
+		</div>
 
 		<NcLoadingIcon v-if="loading" :size="32" />
 		<LoadError v-else-if="loadError !== null" :message="loadError" @retry="load" />
 		<NcEmptyContent
-			v-else-if="persons.length === 0"
+			v-else-if="persons.length === 0 && activeFrom === null"
 			:name="t('laudatio', 'No persons yet')"
 			:description="me.isManager
 				? t('laudatio', 'Add the persons of your organization and assign them their functions.')
@@ -102,7 +183,7 @@ onMounted(load)
 				<NcIconSvgWrapper :path="mdiAccountMultiple" />
 			</template>
 		</NcEmptyContent>
-		<NcEmptyContent v-else-if="filtered.length === 0" :name="t('laudatio', 'No persons match your search')">
+		<NcEmptyContent v-else-if="filtered.length === 0" :name="t('laudatio', 'No persons match your filters')">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiMagnify" />
 			</template>
@@ -156,9 +237,27 @@ onMounted(load)
 	margin-block-end: calc(var(--default-grid-baseline) * 4);
 }
 
-.view__search {
-	max-width: 400px;
+.view__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+}
+
+.view__filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 4);
 	margin-block-end: calc(var(--default-grid-baseline) * 4);
+}
+
+.view__search {
+	flex: 1 1 300px;
+	max-width: 400px;
+}
+
+.view__date {
+	flex: 0 1 200px;
 }
 
 .persons {

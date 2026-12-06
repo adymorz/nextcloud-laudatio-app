@@ -111,6 +111,50 @@ class SliceMapper extends QBMapper {
 		return array_values(array_unique($ids));
 	}
 
+	/**
+	 * IDs of persons with a slice that covers at least one day of the period
+	 * from $from to $to, both inclusive. For a single day, pass it twice.
+	 *
+	 * @param list<int>|null $groupIds only slices in these groups, null for all groups
+	 * @return list<int>
+	 */
+	public function findPersonIdsActiveBetween(DateTimeImmutable $from, DateTimeImmutable $to, ?array $groupIds): array {
+		if ($groupIds === null) {
+			return $this->fetchPersonIdsActiveBetween($from, $to, null);
+		}
+		$ids = [];
+		foreach (array_chunk(array_values(array_unique($groupIds)), 1000) as $chunk) {
+			array_push($ids, ...$this->fetchPersonIdsActiveBetween($from, $to, $chunk));
+		}
+		return array_values(array_unique($ids));
+	}
+
+	/**
+	 * @param list<int>|null $groupIds
+	 * @return list<int>
+	 */
+	private function fetchPersonIdsActiveBetween(DateTimeImmutable $from, DateTimeImmutable $to, ?array $groupIds): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('s.person_id')
+			->from($this->getTableName(), 's')
+			->where($qb->expr()->lte('s.start_date', $qb->createNamedParameter($to, IQueryBuilder::PARAM_DATE_IMMUTABLE)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->isNull('s.end_date'),
+				$qb->expr()->gte('s.end_date', $qb->createNamedParameter($from, IQueryBuilder::PARAM_DATE_IMMUTABLE)),
+			));
+		if ($groupIds !== null) {
+			$qb->innerJoin('s', 'laudatio_functions', 'f', $qb->expr()->eq('f.id', 's.function_id'))
+				->andWhere($qb->expr()->in('f.group_id', $qb->createNamedParameter($groupIds, IQueryBuilder::PARAM_INT_ARRAY)));
+		}
+		$ids = [];
+		$cursor = $qb->executeQuery();
+		while (($row = $cursor->fetch()) !== false) {
+			$ids[] = (int)$row['person_id'];
+		}
+		$cursor->closeCursor();
+		return $ids;
+	}
+
 	public function deleteByPerson(int $personId): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())

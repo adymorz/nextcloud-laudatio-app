@@ -81,6 +81,26 @@ class PersonService {
 	}
 
 	/**
+	 * The persons the user may see. With $activeFrom only those with a term
+	 * on that day, with $activeTo as well those with a term on at least one
+	 * day of the period. Only terms in groups the user may see count.
+	 *
+	 * @param string|null $activeFrom YYYY-MM-DD, null or empty for no filter
+	 * @param string|null $activeTo YYYY-MM-DD, null or empty for a single day
+	 * @return list<Person>
+	 * @throws ValidationException
+	 */
+	public function findVisible(string $userId, ?string $activeFrom, ?string $activeTo): array {
+		$ids = $this->access->getVisiblePersonIds($userId);
+		$range = $this->parseActivePeriod($activeFrom, $activeTo);
+		if ($range !== null) {
+			$active = $this->sliceMapper->findPersonIdsActiveBetween($range[0], $range[1], $this->access->getVisibleGroupIds($userId));
+			$ids = $ids === null ? $active : array_values(array_intersect($ids, $active));
+		}
+		return $this->findAll($ids);
+	}
+
+	/**
 	 * Validates the input and returns a new, unsaved person.
 	 *
 	 * @throws ValidationException
@@ -460,6 +480,30 @@ class PersonService {
 			}
 		}
 		return [$start, $end];
+	}
+
+	/**
+	 * @return array{DateTimeImmutable, DateTimeImmutable}|null first and last day, null for no filter
+	 * @throws ValidationException
+	 */
+	private function parseActivePeriod(?string $activeFrom, ?string $activeTo): ?array {
+		$activeFrom = $activeFrom ?? '';
+		$activeTo = $activeTo ?? '';
+		if ($activeFrom === '') {
+			if ($activeTo !== '') {
+				throw new ValidationException($this->l10n->t('Set the first date of the period too.'));
+			}
+			return null;
+		}
+		$from = Dates::parse($activeFrom);
+		$to = $activeTo === '' ? $from : Dates::parse($activeTo);
+		if ($from === null || $to === null) {
+			throw new ValidationException($this->l10n->t('The dates of the period must be valid dates (YYYY-MM-DD).'));
+		}
+		if (Dates::compare($to, $from) < 0) {
+			throw new ValidationException($this->l10n->t('The end of the period must not be before its start.'));
+		}
+		return [$from, $to];
 	}
 
 	private function afterChange(int $personId): void {

@@ -104,6 +104,52 @@ final class MapperTest extends IntegrationTestCase {
 		$this->assertSame(1, $this->slices->countByFunction($otherFunction->getId()));
 	}
 
+	public function testPersonsActiveBetween(): void {
+		$group = $this->createGroup($this->uniqueName('resp'));
+		$otherGroup = $this->createGroup($this->uniqueName('resp'));
+		$function = $this->createFunction($group);
+		$otherFunction = $this->createFunction($otherGroup);
+
+		$endedBefore = $this->createPerson(null);
+		$endsOnFirstDay = $this->createPerson(null);
+		$inside = $this->createPerson(null);
+		$startsOnLastDay = $this->createPerson(null);
+		$startsAfter = $this->createPerson(null);
+		$open = $this->createPerson(null);
+		$elsewhere = $this->createPerson(null);
+		$this->createSlice($endedBefore, $function, '2010-01-01', '2019-12-31');
+		$this->createSlice($endsOnFirstDay, $function, '2010-01-01', '2020-01-01');
+		$this->createSlice($inside, $function, '2020-03-01', '2020-03-31');
+		$this->createSlice($startsOnLastDay, $function, '2020-12-31', null);
+		$this->createSlice($startsAfter, $function, '2021-01-01', null);
+		$this->createSlice($open, $function, '2000-01-01', null);
+		$this->createSlice($elsewhere, $otherFunction, '2000-01-01', null);
+
+		$date = static fn (string $value): \DateTimeImmutable => Dates::parse($value) ?? throw new \LogicException();
+		$ours = static fn (array $ids, Person ...$persons): array => array_values(array_intersect(
+			$ids,
+			array_map(static fn (Person $person): int => $person->getId(), $persons),
+		));
+		$all = [$endedBefore, $endsOnFirstDay, $inside, $startsOnLastDay, $startsAfter, $open, $elsewhere];
+
+		$period = $this->slices->findPersonIdsActiveBetween($date('2020-01-01'), $date('2020-12-31'), [$group->getId()]);
+		$this->assertEqualsCanonicalizing(
+			[$endsOnFirstDay->getId(), $inside->getId(), $startsOnLastDay->getId(), $open->getId()],
+			$ours($period, ...$all),
+		);
+
+		$day = $this->slices->findPersonIdsActiveBetween($date('2020-03-31'), $date('2020-03-31'), [$group->getId()]);
+		$this->assertEqualsCanonicalizing([$inside->getId(), $open->getId()], $ours($day, ...$all));
+
+		$dayAfter = $this->slices->findPersonIdsActiveBetween($date('2020-04-01'), $date('2020-04-01'), [$group->getId()]);
+		$this->assertEqualsCanonicalizing([$open->getId()], $ours($dayAfter, ...$all));
+
+		$allGroups = $this->slices->findPersonIdsActiveBetween($date('2020-03-31'), $date('2020-03-31'), null);
+		$this->assertEqualsCanonicalizing([$inside->getId(), $open->getId(), $elsewhere->getId()], $ours($allGroups, ...$all));
+
+		$this->assertSame([], $this->slices->findPersonIdsActiveBetween($date('2020-03-31'), $date('2020-03-31'), []));
+	}
+
 	public function testInterestedUsers(): void {
 		$group = $this->createGroup($this->uniqueName('resp'));
 		$userA = $this->uniqueName('a');

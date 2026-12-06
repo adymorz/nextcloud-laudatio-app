@@ -180,6 +180,10 @@ namespace OCA\Laudatio;
  *     persons: list<LaudatioExportPerson>,
  * }
  *
+ * @psalm-type LaudatioAddressExport = array{
+ *     csv: string,
+ * }
+ *
  * @psalm-type LaudatioImportResult = array{
  *     groups: int,
  *     functions: int,
