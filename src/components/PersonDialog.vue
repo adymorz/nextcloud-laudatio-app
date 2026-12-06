@@ -8,14 +8,14 @@ import type { PersonDetail, PersonInput } from '../types'
 
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { parseIsoDate, toIsoDate } from '../dates'
+import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
+import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
 
 const props = defineProps<{
@@ -80,6 +80,9 @@ async function save() {
 	if (!valid.value || !form.value?.reportValidity()) {
 		return
 	}
+	if (dateOfBirth.value !== null && !isCompleteDate(dateOfBirth.value)) {
+		return
+	}
 	saving.value = true
 	const input: PersonInput = {
 		firstName: firstName.value,
@@ -117,10 +120,9 @@ async function save() {
 		<form ref="form" class="form" @submit.prevent="save">
 			<NcTextField v-model="firstName" :label="t('laudatio', 'First name')" required />
 			<NcTextField v-model="lastName" :label="t('laudatio', 'Last name')" required />
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-date-of-birth"
 				v-model="dateOfBirth"
-				type="date"
 				:max="new Date()"
 				:label="t('laudatio', 'Date of birth')" />
 			<p class="form__hint">

@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The date of birth of persons is optional, for persons who don't want to share it; removing it deletes all their birthdays, also past ones, and export files can only be imported by this version or newer
 
+### Fixed
+
+- Typing a date by keyboard over an existing date of birth, start date or end date no longer results in a wrong date, and a partly typed date is no longer saved as the previous one
+
 ## 0.6.0 – 2026-11-19
 
 ### Added

@@ -10,7 +10,6 @@ import { mdiAccountMultiple, mdiDownload, mdiMagnify, mdiPlus } from '@mdi/js'
 import { showConfirmation } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -18,9 +17,10 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../api'
+import DateField from '../components/DateField.vue'
 import LoadError from '../components/LoadError.vue'
 import PersonDialog from '../components/PersonDialog.vue'
-import { formatDate, toIsoDate } from '../dates'
+import { formatDate, isCompleteDate, toIsoDate } from '../dates'
 import { decodeBase64, downloadFile } from '../download'
 import { PLAIN } from '../l10n'
 import { me } from '../store'
@@ -66,7 +66,7 @@ let reloadTimer: ReturnType<typeof setTimeout> | undefined
  * @return The date as YYYY-MM-DD, null if there is none or its year is out of range
  */
 function plausibleDate(date: Date | null): string | null {
-	if (date === null || Number.isNaN(date.getTime())) {
+	if (!isCompleteDate(date)) {
 		return null
 	}
 	const year = date.getFullYear()
@@ -76,10 +76,11 @@ function plausibleDate(date: Date | null): string | null {
 /**
  * @param field A date field
  * @param date Its date
- * @return Whether its year is still being typed, so it is not wrong yet
+ * @return Whether it is still being typed, so it is not wrong yet: a part is
+ *   missing, e.g. while a date is typed over another one, or the year is short
  */
-function yearBeingTyped(field: 'from' | 'to', date: Date | null): boolean {
-	return focusedField.value === field && date !== null && date.getFullYear() < COMPLETE_YEAR
+function beingTyped(field: 'from' | 'to', date: Date | null): boolean {
+	return focusedField.value === field && date !== null && (!isCompleteDate(date) || date.getFullYear() < COMPLETE_YEAR)
 }
 
 const fromDate = computed(() => plausibleDate(activeFrom.value))
@@ -90,12 +91,12 @@ const fromValid = computed(() => activeFrom.value === null || fromDate.value !==
 const toInRange = computed(() => activeFrom.value === null || activeTo.value === null || toDate.value !== null)
 const toInOrder = computed(() => fromDate.value === null || toDate.value === null || toDate.value >= fromDate.value)
 
-const fromError = computed(() => fromValid.value || yearBeingTyped('from', activeFrom.value)
+const fromError = computed(() => fromValid.value || beingTyped('from', activeFrom.value)
 	? ''
 	: t('laudatio', 'Enter a date between 1900 and 2200.'))
 
 const toError = computed(() => {
-	if (!toInRange.value && !yearBeingTyped('to', activeTo.value)) {
+	if (!toInRange.value && !beingTyped('to', activeTo.value)) {
 		return t('laudatio', 'Enter a date between 1900 and 2200.')
 	}
 	if (!toInOrder.value) {
@@ -299,8 +300,7 @@ function onCreated(person: PersonDetail) {
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(reloadTimer))
 // An end without a start is ignored, so it goes with the start. The date field
-// only gives null when it is completely empty: while a date is partly deleted
-// or typed, it keeps the last complete date.
+// only gives null when it is completely empty, a partly typed date is invalid.
 watch(activeFrom, (value) => {
 	if (value === null) {
 		activeTo.value = null
@@ -352,21 +352,19 @@ watch(() => periodKey(period.value), (key) => {
 					<NcIconSvgWrapper :path="mdiMagnify" />
 				</template>
 			</NcTextField>
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-persons-active-from"
 				v-model="activeFrom"
 				class="view__date"
-				type="date"
 				:error="fromError !== ''"
 				:helper-text="fromError"
 				:label="t('laudatio', 'Active on or from')"
 				@focus="focusedField = 'from'"
 				@blur="focusedField = null" />
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-persons-active-to"
 				v-model="activeTo"
 				class="view__date"
-				type="date"
 				:min="activeFrom"
 				:disabled="activeFrom === null"
 				:error="toError !== ''"
