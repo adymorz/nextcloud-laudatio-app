@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The person list can be filtered with "Active on or from" and "Active until" to the persons who held a function on that day or on at least one day of the period; the list then shows the functions of that time and the number of persons
-- Managers export the names and postal addresses of the persons in the person list, with the search and the dates applied, with "Export addresses" as an Excel file after a confirmation; the audit log shows each export with the number of persons, and every exported person with "Show each exported person"
+- Managers export the names and postal addresses of the persons in the person list, with the search and the dates applied, with "Export addresses" as an Excel file after entering a reason; the audit log shows each export with the number of persons and the reason, and every exported person with "Show each exported person"
 
 ### Changed
 

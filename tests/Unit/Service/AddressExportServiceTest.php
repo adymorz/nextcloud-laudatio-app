@@ -59,7 +59,7 @@ final class AddressExportServiceTest extends TestCase {
 		$beat = $this->person(13, 'Beat', '=Beispiel');
 		$this->persons->expects($this->once())->method('findAll')->with([13, 12, 99])->willReturn([$anna, $beat]);
 
-		$file = $this->service->export('manager', [13, 12, 99, 12]);
+		$file = $this->service->export('manager', [13, 12, 99, 12], 'Letters');
 
 		$this->assertSame([
 			self::HEADER,
@@ -73,24 +73,26 @@ final class AddressExportServiceTest extends TestCase {
 		$this->persons->method('findAll')->willReturn([$this->person(12, 'Anna', 'Muster'), $this->person(13, 'Beat', 'Beispiel')]);
 		$calls = [];
 		$this->audit->expects($this->exactly(2))->method('log')->willReturnCallback(
-			static function (?string $actor, string $action, string $entityType, int $entityId, array $fields) use (&$calls): void {
-				$calls[] = [$actor, $action, $entityType, $entityId, $fields];
+			static function (?string $actor, string $action, string $entityType, int $entityId, array $fields, ?string $reason) use (&$calls): void {
+				$calls[] = [$actor, $action, $entityType, $entityId, $fields, $reason];
 			},
 		);
 		$this->audit->expects($this->once())->method('logAddressExport')->willReturnCallback(
-			static function (string $actor, int $count, array $fields) use (&$calls): void {
-				$calls[] = [$actor, 'whole export', $count, $fields];
+			static function (string $actor, int $count, array $fields, string $reason) use (&$calls): void {
+				$calls[] = [$actor, 'whole export', $count, $fields, $reason];
 			},
 		);
 
-		$this->service->export('manager', [13, 12, 99]);
+		$this->service->export('manager', [13, 12, 99], '  Invitations to the annual meeting 
+');
 
 		$fields = ['first_name', 'last_name', 'street', 'street_number', 'postal_code', 'city', 'country'];
+		$reason = 'Invitations to the annual meeting';
 		// The entry for the whole export comes last, so it is the newest
 		$this->assertSame([
-			['manager', 'export', 'person', 13, $fields],
-			['manager', 'export', 'person', 12, $fields],
-			['manager', 'whole export', 2, $fields],
+			['manager', 'export', 'person', 13, $fields, $reason],
+			['manager', 'export', 'person', 12, $fields, $reason],
+			['manager', 'whole export', 2, $fields, $reason],
 		], $calls);
 	}
 
@@ -117,7 +119,36 @@ final class AddressExportServiceTest extends TestCase {
 		$this->audit->expects($this->never())->method('logAddressExport');
 		$this->expectException(ValidationException::class);
 		$this->expectExceptionMessage($message);
-		$this->service->export('manager', $ids);
+		$this->service->export('manager', $ids, 'Letters');
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	public static function invalidReasons(): array {
+		return [
+			'empty' => ['', 'Enter a reason'],
+			'spaces' => [' 	
+ ', 'Enter a reason'],
+			'too long' => [str_repeat('ä', AddressExportService::MAX_REASON_LENGTH + 1), 'not be longer than 500 characters'],
+		];
+	}
+
+	#[DataProvider('invalidReasons')]
+	public function testRequiresAReason(string $reason, string $message): void {
+		$this->persons->expects($this->never())->method('findAll');
+		$this->audit->expects($this->never())->method('log');
+		$this->audit->expects($this->never())->method('logAddressExport');
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$this->service->export('manager', [12], $reason);
+	}
+
+	public function testAcceptsAReasonOfTheMaximumLength(): void {
+		$this->persons->method('findAll')->willReturn([$this->person(12, 'Anna', 'Muster')]);
+		$reason = str_repeat('ä', AddressExportService::MAX_REASON_LENGTH);
+		$this->audit->expects($this->once())->method('logAddressExport')->with('manager', 1, $this->anything(), $reason);
+		$this->service->export('manager', [12], $reason);
 	}
 
 	private function person(int $id, string $firstName, string $lastName): Person {

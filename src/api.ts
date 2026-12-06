@@ -88,7 +88,7 @@ export const api = {
 	audit: (limit: number, offset: number, addressExports: boolean) => get<AuditPage>('/audit', { limit, offset, addressExports }),
 
 	exportData: () => get<ExportFile>('/export'),
-	exportAddresses: (personIds: number[]) => post<AddressExport>('/export/addresses', { personIds }),
+	exportAddresses: (personIds: number[], reason: string) => post<AddressExport>('/export/addresses', { personIds, reason }),
 	importData: (data: unknown) => post<ImportResult>('/import', { data }),
 }
 

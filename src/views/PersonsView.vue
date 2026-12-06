@@ -7,7 +7,6 @@
 import type { Person, PersonDetail, Slice } from '../types'
 
 import { mdiAccountMultiple, mdiDownload, mdiMagnify, mdiPlus } from '@mdi/js'
-import { showConfirmation } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -17,6 +16,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../api'
+import AddressExportDialog from '../components/AddressExportDialog.vue'
 import DateField from '../components/DateField.vue'
 import LoadError from '../components/LoadError.vue'
 import PersonDialog from '../components/PersonDialog.vue'
@@ -30,6 +30,15 @@ import { showErrorText } from '../toast'
 interface Period {
 	from: string
 	to: string
+}
+
+/** An address export waiting for its reason */
+interface ExportRequest {
+	persons: Person[]
+	period: Period | null
+	query: string
+	/** Persons without street, postal code or city */
+	incomplete: number
 }
 
 // The server accepts these years; others also appear while a year is typed
@@ -56,6 +65,9 @@ const focusedField = ref<'from' | 'to' | null>(null)
 // The period of the loaded list, null for all persons, undefined while no list is loaded
 const loadedPeriod = ref<Period | null | undefined>(undefined)
 const exporting = ref(false)
+// The list, period and search when the export was asked for, exported once a reason is given
+const exportRequest = ref<ExportRequest | null>(null)
+const exportDialogOpen = ref(false)
 const dialogOpen = ref(false)
 // Only the response to the latest request is shown
 let latestRequest = 0
@@ -246,35 +258,40 @@ function exportFileName(loaded: Period | null, query: string): string {
 }
 
 /**
- * Downloads the names and postal addresses of the persons in the list as an
- * Excel file, after the manager confirmed.
+ * Opens the dialog that asks for the reason, for the list as shown now.
  */
-async function exportAddresses() {
-	const list = filtered.value
+function requestExport() {
 	const loaded = loadedPeriod.value
-	const query = search.value
 	if (!canExport.value || loaded === undefined) {
 		return
 	}
-	// A letter needs at least these; house number and country are optional
-	const incomplete = list.filter((person) => !person.street || !person.postalCode || !person.city).length
-	const confirmed = await showConfirmation({
-		name: t('laudatio', 'Export addresses'),
-		text: [
-			n('laudatio', 'Export the names and postal addresses of %n person?', 'Export the names and postal addresses of %n persons?', list.length),
-			...(incomplete > 0 ? [n('laudatio', '%n of them has no complete address (street, postal code and city).', '%n of them have no complete address (street, postal code and city).', incomplete)] : []),
-			t('laudatio', 'Every exported person is recorded in the audit log.'),
-		].join(' '),
-		labelConfirm: t('laudatio', 'Export addresses'),
-		labelReject: t('laudatio', 'Cancel'),
-	})
-	if (!confirmed) {
+	const list = filtered.value
+	exportRequest.value = {
+		persons: list,
+		period: loaded,
+		query: search.value,
+		// A letter needs at least these; house number and country are optional
+		incomplete: list.filter((person) => !person.street || !person.postalCode || !person.city).length,
+	}
+	exportDialogOpen.value = true
+}
+
+/**
+ * Downloads the names and postal addresses of the requested persons as an
+ * Excel file. On an error the dialog stays open with the reason.
+ *
+ * @param reason Why the addresses are exported, recorded in the audit log
+ */
+async function exportAddresses(reason: string) {
+	const request = exportRequest.value
+	if (request === null) {
 		return
 	}
 	exporting.value = true
 	try {
-		const { file } = await api.exportAddresses(list.map((person) => person.id))
-		downloadFile(decodeBase64(file), XLSX_TYPE, exportFileName(loaded, query))
+		const { file } = await api.exportAddresses(request.persons.map((person) => person.id), reason)
+		downloadFile(decodeBase64(file), XLSX_TYPE, exportFileName(request.period, request.query))
+		exportDialogOpen.value = false
 	} catch (error) {
 		showErrorText(errorMessage(error))
 	} finally {
@@ -324,7 +341,7 @@ watch(() => periodKey(period.value), (key) => {
 				<NcButton
 					:disabled="!canExport"
 					:title="t('laudatio', 'Names and postal addresses of the persons in the list as an Excel file; every exported person is recorded in the audit log')"
-					@click="exportAddresses">
+					@click="requestExport">
 					<template #icon>
 						<NcLoadingIcon v-if="exporting" :size="20" />
 						<NcIconSvgWrapper v-else :path="mdiDownload" />
@@ -434,6 +451,13 @@ watch(() => periodKey(period.value), (key) => {
 		</template>
 
 		<PersonDialog v-model:open="dialogOpen" :person="null" @saved="onCreated" />
+		<AddressExportDialog
+			v-if="exportRequest !== null"
+			v-model:open="exportDialogOpen"
+			:count="exportRequest.persons.length"
+			:incomplete="exportRequest.incomplete"
+			:busy="exporting"
+			@export="exportAddresses" />
 	</div>
 </template>
 

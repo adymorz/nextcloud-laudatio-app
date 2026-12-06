@@ -244,6 +244,7 @@ class Presenter {
 			'entityId' => $entry->getEntityId(),
 			'entityLabel' => $this->entityLabel($entry->getEntityType(), $entry->getEntityId()),
 			'changedFields' => $entry->getChangedFieldList(),
+			'reason' => $entry->getReason(),
 			'createdAt' => $entry->getCreatedAt(),
 		];
 	}

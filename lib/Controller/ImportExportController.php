@@ -66,22 +66,23 @@ class ImportExportController extends BaseOCSController {
 	 *
 	 * The file (XLSX) holds every value as text, so spreadsheets convert
 	 * nothing. The rows follow the order of the IDs; unknown IDs are left out.
-	 * Every exported person is written to the audit log.
+	 * Every exported person is written to the audit log, with the reason.
 	 *
 	 * @param list<int> $personIds IDs of the persons to export
+	 * @param string $reason Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person
 	 * @return DataResponse<Http::STATUS_OK, LaudatioAddressExport, array{}>
-	 * @throws OCSBadRequestException Invalid list of persons
+	 * @throws OCSBadRequestException Invalid list of persons or missing reason
 	 * @throws OCSForbiddenException Not a manager
 	 *
 	 * 200: Excel file returned, encoded as base64
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/export/addresses')]
-	public function addresses(array $personIds): DataResponse {
+	public function addresses(array $personIds, string $reason = ''): DataResponse {
 		$userId = $this->currentUserId();
-		$file = $this->call(function () use ($userId, $personIds): string {
+		$file = $this->call(function () use ($userId, $personIds, $reason): string {
 			$this->access->requireManager($userId);
-			return $this->addressExportService->export($userId, $personIds);
+			return $this->addressExportService->export($userId, $personIds, $reason);
 		});
 		return new DataResponse(['file' => base64_encode($file)]);
 	}

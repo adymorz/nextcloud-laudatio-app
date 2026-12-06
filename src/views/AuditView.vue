@@ -14,6 +14,7 @@ import { onMounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
 import LoadError from '../components/LoadError.vue'
 import { formatDateTime } from '../dates'
+import { PLAIN } from '../l10n'
 import { showErrorText } from '../toast'
 
 const PAGE_SIZE = 50
@@ -158,6 +159,9 @@ watch(showAddressExports, () => {
 						{{ objectType(entry) }}
 						<span v-if="entry.entityLabel">{{ entry.entityLabel }}</span>
 						<span v-else-if="hasObject(entry)" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
+						<div v-if="entry.reason" class="audit__reason muted">
+							{{ t('laudatio', 'Reason: {reason}', { reason: entry.reason }, PLAIN) }}
+						</div>
 					</td>
 					<td class="muted">
 						{{ fieldList(entry.changedFields) }}
@@ -204,6 +208,11 @@ watch(showAddressExports, () => {
 
 .muted {
 	color: var(--color-text-maxcontrast);
+}
+
+/* Free text of the manager, long ones wrap */
+.audit__reason {
+	overflow-wrap: anywhere;
 }
 
 .audit__more {

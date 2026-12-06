@@ -41,6 +41,7 @@
                     "entityId",
                     "entityLabel",
                     "changedFields",
+                    "reason",
                     "createdAt"
                 ],
                 "properties": {
@@ -75,6 +76,10 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "createdAt": {
                         "type": "integer",
@@ -2897,7 +2902,7 @@
             "post": {
                 "operationId": "import_export-addresses",
                 "summary": "Export the names and postal addresses of persons as an Excel file",
-                "description": "The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log.",
+                "description": "The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log, with the reason.",
                 "tags": [
                     "import_export"
                 ],
@@ -2926,6 +2931,11 @@
                                             "type": "integer",
                                             "format": "int64"
                                         }
+                                    },
+                                    "reason": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person"
                                     }
                                 }
                             }
@@ -2976,7 +2986,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid list of persons",
+                        "description": "Invalid list of persons or missing reason",
                         "content": {
                             "application/json": {
                                 "schema": {

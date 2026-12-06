@@ -129,6 +129,7 @@ namespace OCA\Laudatio;
  *     entityId: int,
  *     entityLabel: ?string,
  *     changedFields: list<string>,
+ *     reason: ?string,
  *     createdAt: int,
  * }
  *

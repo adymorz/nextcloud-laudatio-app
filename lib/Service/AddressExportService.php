@@ -19,13 +19,15 @@ use OCP\IL10N;
 /**
  * Exports names and postal addresses of selected persons as an Excel file for
  * letters and mail merge, with every value as text. The audit log gets one
- * entry for the export and one for each exported person.
+ * entry for the export and one for each exported person, all with the reason
+ * the manager gave.
  */
 class AddressExportService {
 	use TTransactional;
 
 	/** Database names of the exported fields, recorded in the audit log */
 	private const FIELDS = ['first_name', 'last_name', 'street', 'street_number', 'postal_code', 'city', 'country'];
+	public const MAX_REASON_LENGTH = 500;
 
 	public function __construct(
 		private PersonService $persons,
@@ -39,11 +41,13 @@ class AddressExportService {
 	/**
 	 * @param array<array-key, mixed> $personIds person IDs as sent by the client, validated here;
 	 *                                           the rows follow their order, unknown IDs are left out
+	 * @param string $reason why the addresses are exported, recorded in the audit log
 	 * @return string the Excel file (XLSX)
 	 * @throws ValidationException
 	 */
-	public function export(string $actor, array $personIds): string {
+	public function export(string $actor, array $personIds, string $reason): string {
 		$ids = $this->validateIds($personIds);
+		$reason = $this->validateReason($reason);
 		$byId = [];
 		foreach ($this->persons->findAll($ids) as $person) {
 			$byId[$person->getId()] = $person;
@@ -56,12 +60,12 @@ class AddressExportService {
 		}
 
 		$file = $this->file($persons);
-		$this->atomic(function () use ($actor, $persons): void {
+		$this->atomic(function () use ($actor, $persons, $reason): void {
 			foreach ($persons as $person) {
-				$this->audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, $person->getId(), self::FIELDS);
+				$this->audit->log($actor, AuditEntry::ACTION_EXPORT, AuditService::ENTITY_PERSON, $person->getId(), self::FIELDS, $reason);
 			}
 			// Last, so the newest entry sums up the export
-			$this->audit->logAddressExport($actor, count($persons), self::FIELDS);
+			$this->audit->logAddressExport($actor, count($persons), self::FIELDS, $reason);
 		}, $this->db);
 		return $file;
 	}
@@ -83,6 +87,21 @@ class AddressExportService {
 			$ids[] = $id;
 		}
 		return array_values(array_unique($ids));
+	}
+
+	/**
+	 * @return string the reason without surrounding spaces
+	 * @throws ValidationException when it is empty or too long
+	 */
+	private function validateReason(string $reason): string {
+		$reason = trim($reason);
+		if ($reason === '') {
+			throw new ValidationException($this->l10n->t('Enter a reason for the export.'));
+		}
+		if (mb_strlen($reason) > self::MAX_REASON_LENGTH) {
+			throw new ValidationException($this->l10n->t('The reason must not be longer than %d characters.', [self::MAX_REASON_LENGTH]));
+		}
+		return $reason;
 	}
 
 	/**

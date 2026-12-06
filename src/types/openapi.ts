@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * Export the names and postal addresses of persons as an Excel file
-         * @description The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log.
+         * @description The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log, with the reason.
          */
         post: operations["import_export-addresses"];
         delete?: never;
@@ -345,6 +345,7 @@ export interface components {
             entityId: number;
             entityLabel: string | null;
             changedFields: string[];
+            reason: string | null;
             /** Format: int64 */
             createdAt: number;
         };
@@ -1519,6 +1520,11 @@ export interface operations {
                 "application/json": {
                     /** @description IDs of the persons to export */
                     personIds: number[];
+                    /**
+                     * @description Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person
+                     * @default
+                     */
+                    reason?: string;
                 };
             };
         };
@@ -1537,7 +1543,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid list of persons */
+            /** @description Invalid list of persons or missing reason */
             400: {
                 headers: {
                     [name: string]: unknown;

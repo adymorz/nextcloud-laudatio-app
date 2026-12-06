@@ -40,9 +40,12 @@ class AuditService {
 	 * @param AuditEntry::ACTION_* $action
 	 * @param self::ENTITY_* $entityType
 	 * @param list<string> $changedFields
+	 * @param string|null $reason reason given for an address export
 	 */
-	public function log(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields = []): void {
-		$this->insert($actorUid, $action, $entityType, $entityId, $changedFields);
+	public function log(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields = [], ?string $reason = null): void {
+		$this->insert($actorUid, $action, $entityType, $entityId, $changedFields, $reason);
+		// Without the reason: it is free text and may hold names, which the
+		// Nextcloud log is not to contain
 		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'Laudatio: "%s" performed %s on %s #%s (fields: %s)',
 			[
@@ -61,9 +64,11 @@ class AuditService {
 	 *
 	 * @param int $count number of exported persons
 	 * @param list<string> $fields database names of the exported fields
+	 * @param string $reason reason the manager gave for the export
 	 */
-	public function logAddressExport(string $actorUid, int $count, array $fields): void {
-		$this->insert($actorUid, AuditEntry::ACTION_EXPORT, self::ENTITY_ADDRESSES, $count, $fields);
+	public function logAddressExport(string $actorUid, int $count, array $fields, string $reason): void {
+		$this->insert($actorUid, AuditEntry::ACTION_EXPORT, self::ENTITY_ADDRESSES, $count, $fields, $reason);
+		// Without the reason, as in log()
 		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'Laudatio: "%s" exported the addresses of %s persons (fields: %s)',
 			[
@@ -77,13 +82,14 @@ class AuditService {
 	/**
 	 * @param list<string> $changedFields
 	 */
-	private function insert(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields): void {
+	private function insert(?string $actorUid, string $action, string $entityType, int $entityId, array $changedFields, ?string $reason): void {
 		$entry = new AuditEntry();
 		$entry->setActorUid($actorUid);
 		$entry->setAction($action);
 		$entry->setEntityType($entityType);
 		$entry->setEntityId($entityId);
 		$entry->setChangedFields($changedFields === [] ? null : json_encode($changedFields, JSON_THROW_ON_ERROR));
+		$entry->setReason($reason);
 		$entry->setCreatedAt($this->clock->time());
 		$this->mapper->insert($entry);
 	}
