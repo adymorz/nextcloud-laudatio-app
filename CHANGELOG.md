@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.67.0 – 2026-12-07
+
 ### Added
 
 - The person list can be filtered with "Active on or from" and "Active until" to the persons who held a function on that day or on at least one day of the period; the list then shows the functions of that time and the number of persons
