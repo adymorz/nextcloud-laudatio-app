@@ -14,6 +14,20 @@
 let showCompleted: (() => void) | null = null
 
 /**
+ * Ends the typing in a focused date field, to call first when saving. Firefox
+ * waits for a second digit after a 1 in the month or a 1 to 3 in the day and
+ * only reports the date when the field loses focus: Enter would save the date
+ * before. Chromium completes a lone 0 here, which holdBackCompletedDate()
+ * then shows.
+ */
+export function endDateTyping(): void {
+	const active = document.activeElement
+	if (active instanceof HTMLInputElement && active.type === 'date') {
+		active.blur()
+	}
+}
+
+/**
  * Forgets the completion: the user pressed a key or the pointer again, after
  * the completed date was shown.
  */

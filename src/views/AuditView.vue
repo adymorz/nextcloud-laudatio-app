@@ -150,8 +150,9 @@ watch(showAddressExports, () => {
 					<th>{{ t('laudatio', 'Fields') }}</th>
 				</tr>
 			</thead>
-			<tbody>
-				<tr v-for="entry in entries" :key="entry.id">
+			<!-- One body per entry, so an entry and its reason are highlighted together -->
+			<tbody v-for="entry in entries" :key="entry.id">
+				<tr :class="{ 'audit__row--reason': entry.reason }">
 					<td class="audit__time">
 						{{ formatDateTime(entry.createdAt) }}
 					</td>
@@ -161,12 +162,18 @@ watch(showAddressExports, () => {
 						{{ objectType(entry) }}
 						<span v-if="entry.entityLabel">{{ entry.entityLabel }}</span>
 						<span v-else-if="hasObject(entry)" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
-						<div v-if="entry.reason" class="audit__reason muted">
-							{{ t('laudatio', 'Reason: {reason}', { reason: entry.reason }, PLAIN) }}
-						</div>
 					</td>
 					<td class="audit__fields muted" :data-label="t('laudatio', 'Fields')">
 						{{ fieldList(entry.changedFields) }}
+					</td>
+				</tr>
+				<!-- The reason of an address export spans the object and the fields -->
+				<tr v-if="entry.reason" class="audit__reason-row">
+					<td colspan="3" />
+					<td colspan="2">
+						<div class="audit__reason muted">
+							{{ t('laudatio', 'Reason: {reason}', { reason: entry.reason }, PLAIN) }}
+						</div>
 					</td>
 				</tr>
 			</tbody>
@@ -216,9 +223,21 @@ watch(showAddressExports, () => {
 	white-space: nowrap;
 }
 
-/* Phones have no room for five columns: each entry becomes a block with time,
-   user and action on the first line, then the object and the fields */
-@media (max-width: 600px) {
+/* The row with the reason continues the entry above it */
+.audit .audit__row--reason td {
+	padding-block-end: 0;
+	border-block-end: none;
+}
+
+/* Nextcloud highlights the row under the pointer: here the whole entry */
+.audit tbody:hover tr {
+	background-color: var(--color-background-dark);
+}
+
+/* Small windows have no room for five columns: each entry becomes a block
+   with time, user and action on the first line, then the object, the fields
+   and the reason */
+@media (max-width: 800px) {
 	.audit,
 	.audit tbody,
 	.audit tr {
@@ -255,16 +274,35 @@ watch(showAddressExports, () => {
 	.audit td.audit__fields:not(:empty)::before {
 		content: attr(data-label) ': ';
 	}
+
+	.audit tr.audit__row--reason {
+		padding-block-end: 0;
+		border-block-end: none;
+	}
+
+	.audit tr.audit__reason-row {
+		padding-block-start: 0;
+	}
+
+	.audit .audit__reason-row td {
+		display: block;
+		margin-inline-end: 0;
+	}
+
+	.audit .audit__reason-row td:first-child {
+		display: none;
+	}
 }
 
 .muted {
 	color: var(--color-text-maxcontrast);
 }
 
-/* Free text of the manager, also words longer than the column. At most 25em
-   wide, so a long reason leaves room for the field lists of all rows. */
+/* Free text of the manager, also words longer than the row. It takes the
+   width of the object and fields columns instead of widening them, so a long
+   reason leaves the columns of all rows as they are. */
 .audit__reason {
-	max-width: 25em;
+	contain: inline-size;
 	overflow-wrap: anywhere;
 }
 

@@ -6,8 +6,8 @@
 /*
  * Checks the date fields by keyboard in headless Firefox and Chromium against
  * the DDEV instance: deleting a part of a date keeps the other parts, typing
- * over a date gives the typed date, and Save stores no date the user hasn't
- * seen. The unit tests can't show this, as each browser handles partly typed
+ * over a date gives the typed date, also with Enter right after one digit,
+ * and Save stores no date the user hasn't seen. The unit tests can't show this, as each browser handles partly typed
  * dates its own way. Run it before a release, and above all after updating
  * Vue or @nextcloud/vue.
  *
@@ -132,9 +132,16 @@ async function run(name) {
 		await sleep(400)
 	}
 
+	const dialogClosed = () => page.waitForFunction(() => !document.querySelector('[role="dialog"] form'), { timeout: 2000 }).catch(() => {})
+
 	async function save() {
 		await clickButton('Save', '[role="dialog"]')
-		await page.waitForFunction(() => !document.querySelector('[role="dialog"] form'), { timeout: 2000 }).catch(() => {})
+		await dialogClosed()
+	}
+
+	async function submitWithEnter() {
+		await page.keyboard.press('Enter')
+		await dialogClosed()
 	}
 
 	async function editPerson() {
@@ -222,7 +229,36 @@ async function run(name) {
 		await save()
 		check('person: a lone 3 in the day is stored with one click', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-03-03', await stored())
 
-		// 5. Term dialog: a part of the end date deleted, then typed again
+		// 5. Person dialog: one digit typed over the day, then Enter. Firefox
+		// waits for a second digit and reports it only when the field loses focus.
+		await editPerson()
+		await clickMonth(DOB)
+		await page.keyboard.press('Tab')
+		await page.keyboard.type('2')
+		await sleep(200)
+		await submitWithEnter()
+		check('person: a 2 typed over the day and Enter store the 2nd', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-03-02', await stored())
+
+		// 6. Person dialog: a lone 0 in the month, keys that don't change the
+		// date, then a click on Save
+		await editPerson()
+		await clickMonth(DOB)
+		await page.keyboard.type('0')
+		await page.keyboard.press('o')
+		await page.keyboard.press('Shift')
+		await sleep(200)
+		await save()
+		const afterKeys = { open: await dialogOpen(), stored: await stored(), field: await field(DOB), helperTexts: await helperTexts() }
+		if (name === 'chromium') {
+			check('person: a lone 0 followed by o and Shift, completed to 01, is shown, not stored, with the reason',
+				afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-02' && afterKeys.field.value === '1980-01-02'
+				&& afterKeys.helperTexts.some((text) => text.startsWith(COMPLETED_HINT)), afterKeys)
+		} else {
+			check('person: a lone 0 followed by o and Shift is not stored', afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-02' && afterKeys.field.badInput, afterKeys)
+		}
+		await clickButton('Cancel', '[role="dialog"]')
+
+		// 7. Term dialog: a part of the end date deleted, then typed again
 		await editTerm()
 		await clickMonth(END)
 		await page.keyboard.press('Backspace')
@@ -237,23 +273,32 @@ async function run(name) {
 		await save()
 		check('term: the month typed again is stored', (await stored()).endDate === '2021-10-31', await stored())
 
-		// 6. Term dialog: a lone 0 in the month, then a click on Save
+		// 8. Term dialog: one digit typed over the end month, then Enter
 		await editTerm()
 		await clickMonth(END)
+		await page.keyboard.type('1')
+		await sleep(200)
+		await submitWithEnter()
+		check('term: a 1 typed over the end month and Enter store January', !(await dialogOpen()) && (await stored()).endDate === '2021-01-31', await stored())
+
+		// 9. Term dialog: a lone 0 in the end day, then a click on Save
+		await editTerm()
+		await clickMonth(END)
+		await page.keyboard.press('Tab')
 		await page.keyboard.type('0')
 		await sleep(200)
 		await save()
 		const afterFirstClick = { open: await dialogOpen(), stored: await stored(), field: await field(END), helperTexts: await helperTexts() }
 		if (name === 'chromium') {
 			// Chromium makes 01 of the 0
-			check('term: a lone 0 completed to 01 is shown, not stored, with the reason',
-				afterFirstClick.open && afterFirstClick.stored.endDate === '2021-10-31' && afterFirstClick.field.value === '2021-01-31'
+			check('term: a lone 0 in the day, completed to 01, is shown, not stored, with the reason',
+				afterFirstClick.open && afterFirstClick.stored.endDate === '2021-01-31' && afterFirstClick.field.value === '2021-01-01'
 				&& afterFirstClick.helperTexts.some((text) => text.startsWith(COMPLETED_HINT)), afterFirstClick)
 			await save()
-			check('term: the second click stores it', !(await dialogOpen()) && (await stored()).endDate === '2021-01-31', await stored())
+			check('term: the second click stores it', !(await dialogOpen()) && (await stored()).endDate === '2021-01-01', await stored())
 		} else {
 			// Firefox reports the 0 as an invalid date
-			check('term: a lone 0 is not stored', afterFirstClick.open && afterFirstClick.stored.endDate === '2021-10-31' && afterFirstClick.field.badInput, afterFirstClick)
+			check('term: a lone 0 in the day is not stored', afterFirstClick.open && afterFirstClick.stored.endDate === '2021-01-31' && afterFirstClick.field.badInput, afterFirstClick)
 		}
 	} catch (error) {
 		console.log(`  ✗ ${error.message}`)

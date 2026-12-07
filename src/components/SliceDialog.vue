@@ -14,7 +14,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { holdBackCompletedDate } from '../dateCompletion'
+import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
@@ -78,8 +78,10 @@ function optional(value: string): string | null {
  * Adds or updates the term.
  */
 async function save() {
-	// The browser completed a date as this click took the focus: show it
-	// before saving
+	// Firefox only reports a digit typed over a date when the field loses
+	// focus, e.g. with Enter. The browser may also have completed a date as
+	// its field lost focus: show it before saving.
+	endDateTyping()
 	if (holdBackCompletedDate()) {
 		return
 	}

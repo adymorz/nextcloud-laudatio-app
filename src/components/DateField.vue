@@ -36,7 +36,7 @@ const model = defineModel<Date | null>({ required: true })
 
 const field = useTemplateRef<InstanceType<typeof NcInputField>>('field')
 
-// The last key typed in the field, e.g. '0'
+// The last key that changed the date in the field, e.g. '0'
 let lastKey = ''
 // Saving was held back for a date the browser completed
 const completedHint = ref(false)
@@ -66,7 +66,8 @@ function input(): HTMLInputElement | null {
  */
 function sync(event: Event) {
 	const target = event.target as HTMLInputElement
-	if (event instanceof KeyboardEvent) {
+	// Only keys that change the date count, not e.g. Shift after the 0
+	if (event instanceof KeyboardEvent && (/^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete')) {
 		lastKey = event.key
 	}
 	if (target.value !== '') {

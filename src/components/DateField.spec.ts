@@ -8,7 +8,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { h, nextTick, ref } from 'vue'
-import { holdBackCompletedDate } from '../dateCompletion'
+import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 
@@ -125,6 +125,20 @@ describe('DateField', () => {
 		expect(wrapper.text()).not.toContain('The browser completed the date')
 	})
 
+	it('holds Save back after a lone 0 followed by keys that don\'t change the date', async () => {
+		const { input } = mountField(parseIsoDate('2001-11-02'))
+		await typeLoneDigit(input, '0')
+		for (const key of ['o', 'Shift', 'Control']) {
+			input.dispatchEvent(new KeyboardEvent('keyup', { key }))
+		}
+
+		input.blur()
+		report(input, '2001-01-02', false)
+		await nextTick()
+
+		expect(holdBackCompletedDate()).toBe(true)
+	})
+
 	it('saves a date the browser completed to what was typed', async () => {
 		const { date, input } = mountField(parseIsoDate('2001-11-22'))
 		await typeLoneDigit(input, '3')
@@ -147,5 +161,27 @@ describe('DateField', () => {
 		document.dispatchEvent(new Event('pointerdown'))
 
 		expect(holdBackCompletedDate()).toBe(false)
+	})
+})
+
+describe('endDateTyping', () => {
+	it('takes the focus off a date field, so the browser reports a digit it waits for', () => {
+		const { input } = mountField(parseIsoDate('2001-11-22'))
+		input.focus()
+
+		endDateTyping()
+
+		expect(document.activeElement).not.toBe(input)
+	})
+
+	it('leaves the focus in other fields', () => {
+		const text = document.createElement('input')
+		document.body.append(text)
+		text.focus()
+
+		endDateTyping()
+
+		expect(document.activeElement).toBe(text)
+		text.remove()
 	})
 })

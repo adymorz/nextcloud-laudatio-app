@@ -14,7 +14,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { holdBackCompletedDate } from '../dateCompletion'
+import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
@@ -76,8 +76,10 @@ function optional(value: string): string | null {
  * Creates or updates the person.
  */
 async function save() {
-	// The browser completed the date of birth as this click took the focus:
-	// show it before saving
+	// Firefox only reports a digit typed over the date of birth when the field
+	// loses focus, e.g. with Enter. The browser may also have completed the
+	// date as the field lost focus: show it before saving.
+	endDateTyping()
 	if (holdBackCompletedDate()) {
 		return
 	}
