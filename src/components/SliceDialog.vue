@@ -8,14 +8,15 @@ import type { Group, Slice } from '../types'
 
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { parseIsoDate, toIsoDate } from '../dates'
+import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
+import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
+import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
 
 interface FunctionOption {
@@ -48,8 +49,12 @@ const startDateSource = ref('')
 const endDateSource = ref('')
 const notes = ref('')
 const saving = ref(false)
+const form = ref<HTMLFormElement | null>(null)
 
-const valid = computed(() => fn.value !== null && startDate.value !== null)
+// A partly typed date is invalid, not the previous one
+const valid = computed(() => fn.value !== null
+	&& isCompleteDate(startDate.value)
+	&& (endDate.value === null || isCompleteDate(endDate.value)))
 
 watch(open, (isOpen) => {
 	if (isOpen) {
@@ -73,14 +78,34 @@ function optional(value: string): string | null {
  * Adds or updates the term.
  */
 async function save() {
-	if (fn.value === null || startDate.value === null) {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
+	// Firefox only reports a digit typed over a date when the field loses
+	// focus, e.g. with Enter. The browser may also have completed a date as
+	// its field lost focus: show it before saving.
+	endDateTyping()
+	if (holdBackCompletedDate()) {
+		return
+	}
+	// The form has novalidate, so that Enter reaches save() while Firefox
+	// still waits for a digit. The browser checks the form here instead, for
+	// Enter, which bypasses the disabled Save button: an incomplete date
+	if (!form.value?.reportValidity()) {
+		return
+	}
+	const start = startDate.value
+	const end = endDate.value
+	if (fn.value === null || !isCompleteDate(start) || (end !== null && !isCompleteDate(end))) {
 		return
 	}
 	saving.value = true
 	const input = {
 		functionId: fn.value.id,
-		startDate: toIsoDate(startDate.value),
-		endDate: endDate.value === null ? null : toIsoDate(endDate.value),
+		startDate: toIsoDate(start),
+		endDate: end === null ? null : toIsoDate(end),
 		startDateSource: optional(startDateSource.value),
 		endDateSource: optional(endDateSource.value),
 		notes: optional(notes.value),
@@ -104,23 +129,25 @@ async function save() {
 		v-model:open="open"
 		:name="slice === null ? t('laudatio', 'Assign function') : t('laudatio', 'Edit term')"
 		size="normal">
-		<form class="form" @submit.prevent="save">
+		<form
+			ref="form"
+			class="form"
+			novalidate
+			@submit.prevent="save">
 			<NcSelect
 				v-model="fn"
 				:options="options"
 				:input-label="t('laudatio', 'Function')"
 				:clearable="false"
 				label="label" />
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-slice-start"
 				v-model="startDate"
-				type="date"
 				:label="t('laudatio', 'Start date')" />
 			<NcTextField v-model="startDateSource" :label="t('laudatio', 'Source of start date')" autocomplete="off" />
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-slice-end"
 				v-model="endDate"
-				type="date"
 				:min="startDate"
 				:label="t('laudatio', 'End date (leave empty while active)')" />
 			<NcButton v-if="endDate !== null" variant="tertiary" @click="endDate = null">

@@ -6,13 +6,15 @@
 <script setup lang="ts">
 import type { AuditEntry } from '../types'
 
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
 import LoadError from '../components/LoadError.vue'
 import { formatDateTime } from '../dates'
+import { PLAIN } from '../l10n'
 import { showErrorText } from '../toast'
 
 const PAGE_SIZE = 50
@@ -21,6 +23,10 @@ const entries = ref<AuditEntry[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
+// An address export writes one entry for the export, always shown, and one per person, hidden unless asked for
+const showAddressExports = ref(false)
+// Only the response to the latest request is shown
+let latestRequest = 0
 
 const actions: Record<string, string> = {
 	create: t('laudatio', 'created'),
@@ -66,6 +72,25 @@ const fieldLabels: Record<string, string> = {
 }
 
 /**
+ * @param entry An entry of the log
+ * @return What the entry is about, without the name of the object
+ */
+function objectType(entry: AuditEntry): string {
+	if (entry.entityType === 'addresses') {
+		// The entity ID of an address export is the number of exported persons
+		return n('laudatio', 'Addresses of %n person', 'Addresses of %n persons', entry.entityId)
+	}
+	return entityTypes[entry.entityType] ?? entry.entityType
+}
+
+/**
+ * @param entry An entry of the log
+ */
+function hasObject(entry: AuditEntry): boolean {
+	return entry.entityType !== 'data' && entry.entityType !== 'addresses'
+}
+
+/**
  * @param fields Database names of the changed fields
  */
 function fieldList(fields: string[]): string {
@@ -76,29 +101,44 @@ function fieldList(fields: string[]): string {
  * Loads the next page of entries.
  */
 async function loadMore() {
+	const request = ++latestRequest
 	loading.value = true
 	loadError.value = null
 	try {
-		const page = await api.audit(PAGE_SIZE, entries.value.length)
-		entries.value = [...entries.value, ...page.entries]
-		total.value = page.total
+		const page = await api.audit(PAGE_SIZE, entries.value.length, showAddressExports.value)
+		if (request === latestRequest) {
+			entries.value = [...entries.value, ...page.entries]
+			total.value = page.total
+		}
 	} catch (error) {
-		loadError.value = errorMessage(error)
-		showErrorText(loadError.value)
+		if (request === latestRequest) {
+			loadError.value = errorMessage(error)
+			showErrorText(loadError.value)
+		}
 	} finally {
-		loading.value = false
+		if (request === latestRequest) {
+			loading.value = false
+		}
 	}
 }
 
 onMounted(loadMore)
+watch(showAddressExports, () => {
+	entries.value = []
+	total.value = 0
+	loadMore()
+})
 </script>
 
 <template>
 	<div class="view">
 		<h2>{{ t('laudatio', 'Audit log') }}</h2>
 		<p class="muted">
-			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values.') }}
+			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values, and the reason given for an address export.') }}
 		</p>
+		<NcCheckboxRadioSwitch v-model="showAddressExports" type="switch">
+			{{ t('laudatio', 'Show each exported person') }}
+		</NcCheckboxRadioSwitch>
 
 		<table v-if="entries.length > 0" class="audit">
 			<thead>
@@ -110,18 +150,30 @@ onMounted(loadMore)
 					<th>{{ t('laudatio', 'Fields') }}</th>
 				</tr>
 			</thead>
-			<tbody>
-				<tr v-for="entry in entries" :key="entry.id">
-					<td>{{ formatDateTime(entry.createdAt) }}</td>
+			<!-- One body per entry, so an entry and its reason are highlighted together -->
+			<tbody v-for="entry in entries" :key="entry.id">
+				<tr :class="{ 'audit__row--reason': entry.reason }">
+					<td class="audit__time">
+						{{ formatDateTime(entry.createdAt) }}
+					</td>
 					<td>{{ entry.actor?.displayName ?? t('laudatio', 'System') }}</td>
 					<td>{{ actions[entry.action] ?? entry.action }}</td>
-					<td>
-						{{ entityTypes[entry.entityType] ?? entry.entityType }}
+					<td class="audit__object">
+						{{ objectType(entry) }}
 						<span v-if="entry.entityLabel">{{ entry.entityLabel }}</span>
-						<span v-else-if="entry.entityType !== 'data'" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
+						<span v-else-if="hasObject(entry)" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
 					</td>
-					<td class="muted">
+					<td class="audit__fields muted" :data-label="t('laudatio', 'Fields')">
 						{{ fieldList(entry.changedFields) }}
+					</td>
+				</tr>
+				<!-- The reason of an address export spans the object and the fields -->
+				<tr v-if="entry.reason" class="audit__reason-row">
+					<td colspan="3" />
+					<td colspan="2">
+						<div class="audit__reason muted">
+							{{ t('laudatio', 'Reason: {reason}', { reason: entry.reason }, PLAIN) }}
+						</div>
 					</td>
 				</tr>
 			</tbody>
@@ -157,14 +209,101 @@ onMounted(loadMore)
 	font-weight: normal;
 }
 
+/* Nextcloud sets nowrap on tables: long field lists and reasons wrap, so
+   the log stays within the window */
 .audit th,
 .audit td {
 	padding: calc(var(--default-grid-baseline) * 2);
 	border-block-end: 1px solid var(--color-border);
+	white-space: normal;
+	vertical-align: top;
+}
+
+.audit td.audit__time {
+	white-space: nowrap;
+}
+
+/* The row with the reason continues the entry above it */
+.audit .audit__row--reason td {
+	padding-block-end: 0;
+	border-block-end: none;
+}
+
+/* Nextcloud highlights the row under the pointer: here the whole entry */
+.audit tbody:hover tr {
+	background-color: var(--color-background-dark);
+}
+
+/* Small windows have no room for five columns: each entry becomes a block
+   with time, user and action on the first line, then the object, the fields
+   and the reason */
+@media (max-width: 800px) {
+	.audit,
+	.audit tbody,
+	.audit tr {
+		display: block;
+	}
+
+	/* Hidden, but still read out */
+	.audit thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.audit tr {
+		padding-block: calc(var(--default-grid-baseline) * 2);
+		border-block-end: 1px solid var(--color-border);
+	}
+
+	.audit td {
+		display: inline-block;
+		margin-inline-end: calc(var(--default-grid-baseline) * 2);
+		padding: 0;
+		border: none;
+	}
+
+	.audit td.audit__object,
+	.audit td.audit__fields {
+		display: block;
+		margin-inline-end: 0;
+	}
+
+	.audit td.audit__fields:not(:empty)::before {
+		content: attr(data-label) ': ';
+	}
+
+	.audit tr.audit__row--reason {
+		padding-block-end: 0;
+		border-block-end: none;
+	}
+
+	.audit tr.audit__reason-row {
+		padding-block-start: 0;
+	}
+
+	.audit .audit__reason-row td {
+		display: block;
+		margin-inline-end: 0;
+	}
+
+	.audit .audit__reason-row td:first-child {
+		display: none;
+	}
 }
 
 .muted {
 	color: var(--color-text-maxcontrast);
+}
+
+/* Free text of the manager, also words longer than the row. It takes the
+   width of the object and fields columns instead of widening them, so a long
+   reason leaves the columns of all rows as they are. */
+.audit__reason {
+	contain: inline-size;
+	overflow-wrap: anywhere;
 }
 
 .audit__more {

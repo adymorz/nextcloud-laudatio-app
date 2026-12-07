@@ -12,11 +12,13 @@ namespace OCA\Laudatio\Tests\Unit\Service;
 use OCA\Laudatio\Db\Event;
 use OCA\Laudatio\Db\Group;
 use OCA\Laudatio\Db\GroupMapper;
+use OCA\Laudatio\Db\OrgFunction;
 use OCA\Laudatio\Db\OrgFunctionMapper;
 use OCA\Laudatio\Db\Person;
 use OCA\Laudatio\Db\PersonMapper;
 use OCA\Laudatio\Db\Slice;
 use OCA\Laudatio\Db\SliceMapper;
+use OCA\Laudatio\Model\ActivePeriod;
 use OCA\Laudatio\Service\AccessService;
 use OCA\Laudatio\Service\Clock;
 use OCA\Laudatio\Service\Dates;
@@ -35,6 +37,8 @@ use PHPUnit\Framework\TestCase;
 final class PresenterTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private AccessService&MockObject $access;
+	private GroupMapper&MockObject $groupMapper;
+	private OrgFunctionMapper&MockObject $functionMapper;
 	private SettingsService&MockObject $settings;
 	private Presenter $presenter;
 
@@ -45,6 +49,8 @@ final class PresenterTest extends TestCase {
 		$factory = $this->createMock(IFactory::class);
 		$factory->method('getUserLanguage')->willReturn('en');
 		$this->access = $this->createMock(AccessService::class);
+		$this->groupMapper = $this->createMock(GroupMapper::class);
+		$this->functionMapper = $this->createMock(OrgFunctionMapper::class);
 		$this->settings = $this->createMock(SettingsService::class);
 		$eventService = $this->createMock(EventService::class);
 		$eventService->method('jubileeYearsForGroup')->willReturn([5, 10]);
@@ -55,8 +61,8 @@ final class PresenterTest extends TestCase {
 			$this->userManager,
 			$factory,
 			$this->createMock(PersonMapper::class),
-			$this->createMock(GroupMapper::class),
-			$this->createMock(OrgFunctionMapper::class),
+			$this->groupMapper,
+			$this->functionMapper,
 			$this->createMock(SliceMapper::class),
 			$this->access,
 			$this->settings,
@@ -95,6 +101,44 @@ final class PresenterTest extends TestCase {
 		$this->assertTrue($forAlice['sensitiveVisible']);
 		$this->assertNull($forAlice['dateOfBirth']);
 		$this->assertSame('Prefers flowers.', $forAlice['notes']);
+	}
+
+	public function testPeriodFunctionsHoldTheVisibleTermsOfThePeriod(): void {
+		$this->access->method('canSeeSensitive')->willReturn(true);
+		$this->access->method('canSeeGroup')->willReturnCallback(static fn (string $viewer, int $groupId): bool => $groupId === 7);
+		$visible = new OrgFunction();
+		$visible->setId(3);
+		$visible->setGroupId(7);
+		$visible->setName('Treasurer');
+		$hidden = new OrgFunction();
+		$hidden->setId(4);
+		$hidden->setGroupId(8);
+		$hidden->setName('Secret');
+		$this->functionMapper->method('findAll')->willReturn([$visible, $hidden]);
+		$group = new Group();
+		$group->setId(7);
+		$group->setName('Board');
+		$this->groupMapper->method('findAll')->willReturn([$group]);
+		$slices = [
+			$this->slice(11, 3, '2010-01-01', '2020-05-31'),
+			$this->slice(12, 3, '2020-06-01', '2021-06-30'),
+			$this->slice(13, 4, '2020-01-01', null),
+			$this->slice(14, 3, '2023-01-01', null),
+		];
+		$ids = static fn (?array $slices): array => array_map(static fn (array $slice): int => $slice['id'], $slices ?? []);
+
+		$withoutPeriod = $this->presenter->person($this->person(), $slices, 'alice');
+		$this->assertNull($withoutPeriod['periodFunctions']);
+		$this->assertSame([14], $ids($withoutPeriod['currentFunctions']));
+
+		$day = new ActivePeriod($this->date('2020-06-01'), $this->date('2020-06-01'));
+		$onDay = $this->presenter->person($this->person(), $slices, 'alice', $day);
+		$this->assertSame([12], $ids($onDay['periodFunctions']));
+		$this->assertSame('Treasurer', $onDay['periodFunctions'][0]['functionName'] ?? null);
+		$this->assertSame([14], $ids($onDay['currentFunctions']));
+
+		$period = new ActivePeriod($this->date('2020-05-31'), $this->date('2023-01-01'));
+		$this->assertSame([11, 12, 14], $ids($this->presenter->person($this->person(), $slices, 'alice', $period)['periodFunctions']));
 	}
 
 	public function testSourcesAndNotesOfTermsOnlyForViewersAllowedToSeeThem(): void {
@@ -161,6 +205,20 @@ final class PresenterTest extends TestCase {
 		$person->setMobilePhone('+41 79 123 45 67');
 		$person->setEmail('anna.muster@example.com');
 		return $person;
+	}
+
+	private function slice(int $id, int $functionId, string $start, ?string $end): Slice {
+		$slice = new Slice();
+		$slice->setId($id);
+		$slice->setPersonId(1);
+		$slice->setFunctionId($functionId);
+		$slice->setStartDate($this->date($start));
+		$slice->setEndDate($end === null ? null : $this->date($end));
+		return $slice;
+	}
+
+	private function date(string $value): \DateTimeImmutable {
+		return Dates::parse($value) ?? throw new \LogicException();
 	}
 
 	private function event(string $type, int $ordinal): Event {

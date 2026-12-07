@@ -48,6 +48,11 @@ watch(open, (isOpen) => {
  * Creates or updates the group.
  */
 async function save() {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
 	const responsibleUser = responsible.value[0]
 	if (!valid.value || responsibleUser === undefined) {
 		return

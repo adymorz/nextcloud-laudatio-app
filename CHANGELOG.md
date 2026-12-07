@@ -12,9 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The person list can be filtered with "Active on or from" and "Active until" to the persons who held a function on that day or on at least one day of the period; the list then shows the functions of that time and the number of persons
+- Managers export the names and postal addresses of the persons in the person list, with the search and the dates applied, with "Export addresses" as an Excel file after entering a reason; the audit log shows each export with the number of persons and the reason, and every exported person with "Show each exported person"
+
 ### Changed
 
 - The date of birth of persons is optional, for persons who don't want to share it; removing it deletes all their birthdays, also past ones, and export files can only be imported by this version or newer
+
+### Fixed
+
+- Typing a date by keyboard over an existing date of birth, start date or end date, or deleting a part of it, no longer results in a wrong or empty date, and Save no longer stores a partly typed date as another one
+- The audit log stays within the window instead of reaching beyond its right edge: long lists of changed fields wrap, and on phones each entry is shown as a block instead of a table row
+- Pressing Enter twice in quick succession in a dialog saves only once, instead of creating a person, group or function twice
 
 ## 0.6.0 – 2026-11-19
 

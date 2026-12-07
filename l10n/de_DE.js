@@ -15,10 +15,13 @@ OC.L10N.register(
         "A term refers to a function that is not in the file.": "Eine Amtszeit verweist auf eine Funktion, die nicht in der Datei enthalten ist.",
         "Action": "Aktion",
         "Actions for {name}": "Aktionen für {name}",
+        "Active on or from": "Aktiv am oder ab",
+        "Active until": "Aktiv bis",
         "Add function": "Funktion hinzufügen",
         "Add the persons of your organization and assign them their functions.": "Erfassen Sie die Personen Ihrer Organisation und weisen Sie ihnen ihre Funktionen zu.",
         "Additional phone number": "Weitere Telefonnummer",
         "Address": "Adresse",
+        "Addresses": "Adressen",
         "Administrators only": "Nur Administratoren",
         "All data": "Alle Daten",
         "All persons": "Alle Personen",
@@ -39,6 +42,7 @@ OC.L10N.register(
         "Cancel": "Abbrechen",
         "Choose export file": "Exportdatei auswählen",
         "City": "Ort",
+        "Clear dates": "Zeitraum entfernen",
         "Comma-separated years of service, e.g. 5, 10, 25. Leave empty to use the global setting.": "Dienstjahre, durch Kommas getrennt, z. B. 5, 10, 25. Leer lassen, um die globale Einstellung zu verwenden.",
         "Congratulated": "Gratuliert",
         "Correction": "Korrektur",
@@ -74,9 +78,12 @@ OC.L10N.register(
         "Email": "E-Mail",
         "End date": "Enddatum",
         "End date (leave empty while active)": "Enddatum (leer lassen, solange aktiv)",
+        "Enter a date between 1900 and 2200.": "Geben Sie ein Datum zwischen 1900 und 2200 ein.",
+        "Enter a reason for the export.": "Geben Sie einen Grund für den Export ein.",
         "Events": "Ereignisse",
         "Every function needs its own ID.": "Jede Funktion braucht eine eigene ID.",
         "Export": "Export",
+        "Export addresses": "Adressen exportieren",
         "Field": "Feld",
         "Fields": "Felder",
         "First and last name are required.": "Vor- und Nachname sind erforderlich.",
@@ -85,6 +92,8 @@ OC.L10N.register(
         "Function \"{name}\" moved to the group \"{group}\"": "Funktion „{name}“ in die Gruppe „{group}“ verschoben",
         "Function history": "Funktionsverlauf",
         "Functions": "Funktionen",
+        "Functions in the period": "Funktionen im Zeitraum",
+        "Functions on that day": "Funktionen an diesem Tag",
         "Generate anniversary events": "Jubiläen erzeugen",
         "Generate birthday events": "Geburtstage erzeugen",
         "Gift regulations": "Geschenkreglement",
@@ -115,6 +124,7 @@ OC.L10N.register(
         "Move to another group": "In andere Gruppe verschieben",
         "Name": "Name",
         "Name of the function": "Name der Funktion",
+        "Names and postal addresses of the persons in the list as an Excel file; every exported person is recorded in the audit log": "Namen und Postadressen der Personen in der Liste als Excel-Datei; jede exportierte Person wird im Änderungsprotokoll festgehalten",
         "Names must not be longer than %d characters.": "Namen dürfen nicht länger als %d Zeichen sein.",
         "New function in {group}": "Neue Funktion in {group}",
         "New group": "Neue Gruppe",
@@ -126,7 +136,7 @@ OC.L10N.register(
         "No functions yet. Birthdays and anniversaries are only generated while the person holds a function.": "Noch keine Funktionen. Geburtstage und Jubiläen werden nur erzeugt, solange die Person eine Funktion innehat.",
         "No groups yet": "Noch keine Gruppen",
         "No notes": "Keine Notizen",
-        "No persons match your search": "Keine Personen passen zur Suche",
+        "No persons match your filters": "Keine Personen passen zu den Filtern",
         "No persons yet": "Noch keine Personen",
         "No responsible person at the moment.": "Zurzeit keine verantwortliche Person.",
         "No responsible person. Edit the group to assign one.": "Keine verantwortliche Person. Bearbeiten Sie die Gruppe, um eine zu bestimmen.",
@@ -156,6 +166,9 @@ OC.L10N.register(
         "Print": "Drucken",
         "Printed on {date}": "Gedruckt am {date}",
         "Printed under the heading of every personal data sheet, e.g. who stores the data and why, who can see it and whom to contact.": "Wird auf jedem Datenblatt unter der Überschrift gedruckt, z. B. wer die Daten wozu speichert, wer sie sehen kann und an wen man sich wenden kann.",
+        "Reason for the export": "Grund für den Export",
+        "Reason: {reason}": "Grund: {reason}",
+        "Recorded in the audit log with every exported person and can't be changed afterwards. Describe the purpose without names, e.g. \"Invitations to the annual meeting\".": "Wird mit jeder exportierten Person im Änderungsprotokoll festgehalten und kann nachträglich nicht geändert werden. Beschreiben Sie den Zweck ohne Namen, z. B. „Einladungen zur Generalversammlung“.",
         "Remarks": "Bemerkungen",
         "Remember to congratulate in time.": "Denken Sie daran, rechtzeitig zu gratulieren.",
         "Remember to present the gift in time.": "Denken Sie daran, das Geschenk rechtzeitig zu überreichen.",
@@ -170,8 +183,11 @@ OC.L10N.register(
         "Saving deletes all birthdays of this person, also past ones, so they disappear from \"Upcoming\" and the calendars. Reminder emails that were already sent cannot be recalled.": "Beim Speichern werden alle Geburtstage dieser Person gelöscht, auch vergangene; sie verschwinden aus „Demnächst“ und den Kalendern. Bereits versandte Erinnerungs-E-Mails lassen sich nicht zurückholen.",
         "Saving removes this year's and future yearly gifts of everybody holding this function, including gifts already marked as presented. Gifts of past years are kept.": "Beim Speichern werden die Jahresgeschenke dieses und der folgenden Jahre aller Personen mit dieser Funktion entfernt, auch bereits als überreicht markierte. Geschenke vergangener Jahre bleiben erhalten.",
         "Search by name, function or group": "Nach Name, Funktion oder Gruppe suchen",
+        "Select at least one person to export.": "Wählen Sie mindestens eine Person für den Export aus.",
         "Send reminder emails by default (users can change this in the settings of the app)": "Erinnerungen standardmäßig per E-Mail senden (Benutzer können dies in den Einstellungen der App ändern)",
+        "Set the first date of the period too.": "Geben Sie auch das erste Datum des Zeitraums an.",
         "Settings": "Einstellungen",
+        "Show each exported person": "Jede exportierte Person anzeigen",
         "Show more": "Mehr anzeigen",
         "Signature": "Unterschrift",
         "Something went wrong. Please try again.": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
@@ -186,11 +202,16 @@ OC.L10N.register(
         "System": "System",
         "Term": "Amtszeit",
         "The anniversary years of the new group apply: {years}. The upcoming anniversaries of everybody holding this function are recalculated.": "Es gelten die Jubiläumsjahre der neuen Gruppe: {years}. Die anstehenden Jubiläen aller Personen mit dieser Funktion werden neu berechnet.",
+        "The browser completed the date. Check it, then save again.": "Der Browser hat das Datum ergänzt. Prüfen Sie es und speichern Sie dann erneut.",
         "The data was imported.": "Die Daten wurden importiert.",
         "The date of birth must be a valid date (YYYY-MM-DD).": "Das Geburtsdatum muss ein gültiges Datum sein (JJJJ-MM-TT).",
         "The date of birth must be between 1900 and today.": "Das Geburtsdatum muss zwischen 1900 und heute liegen.",
+        "The dates of the period must be between %1$d and %2$d.": "Die Daten des Zeitraums müssen zwischen %1$d und %2$d liegen.",
+        "The dates of the period must be valid dates (YYYY-MM-DD).": "Die Daten des Zeitraums müssen gültige Daten sein (JJJJ-MM-TT).",
         "The email address is not valid.": "Die E-Mail-Adresse ist ungültig.",
         "The end date must not be before the start date.": "Das Enddatum darf nicht vor dem Startdatum liegen.",
+        "The end must not be before the start.": "Das Ende darf nicht vor dem Beginn liegen.",
+        "The end of the period must not be before its start.": "Das Ende des Zeitraums darf nicht vor seinem Beginn liegen.",
         "The event does not exist.": "Das Ereignis existiert nicht.",
         "The file contains personal data, including dates of birth, contact data and notes, in plain text. Keep it safe. Exports are recorded in the audit log.": "Die Datei enthält Personendaten, auch Geburtsdaten, Kontaktdaten und Notizen, im Klartext. Bewahren Sie sie sicher auf. Exporte werden im Änderungsprotokoll festgehalten.",
         "The function does not exist.": "Die Funktion existiert nicht.",
@@ -206,6 +227,8 @@ OC.L10N.register(
         "The note must not be longer than %d characters.": "Der Hinweis darf nicht länger als %d Zeichen sein.",
         "The person does not exist.": "Die Person existiert nicht.",
         "The persons of your groups appear here.": "Hier erscheinen die Personen Ihrer Gruppen.",
+        "The persons to export must be a list of person IDs.": "Die zu exportierenden Personen müssen eine Liste von Personen-IDs sein.",
+        "The reason must not be longer than %d characters.": "Der Grund darf nicht länger als %d Zeichen sein.",
         "The responsible person is reminded to present one gift per calendar year to everybody holding this function.": "Die verantwortliche Person wird erinnert, allen mit dieser Funktion ein Geschenk pro Kalenderjahr zu überreichen.",
         "The responsible person must be an existing user.": "Die verantwortliche Person muss ein bestehender Benutzer sein.",
         "The responsible person of the group \"%s\" was deleted. Please assign a new one.": "Die verantwortliche Person der Gruppe „%s“ wurde gelöscht. Bitte bestimmen Sie eine neue.",
@@ -228,7 +251,7 @@ OC.L10N.register(
         "Upcoming birthdays and anniversaries": "Anstehende Geburtstage und Jubiläen",
         "User": "Benutzer",
         "Voluntary: leave empty if the person doesn't want to share it. Without a date of birth, no birthdays are generated.": "Freiwillig: leer lassen, wenn die Person es nicht angeben möchte. Ohne Geburtsdatum werden keine Geburtstage erzeugt.",
-        "Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values.": "Wer Personen, Gruppen, Funktionen und Amtszeiten erstellt, geändert oder gelöscht hat und wer sie exportiert hat. Es werden nur die Namen der geänderten Felder festgehalten, nicht ihre Werte.",
+        "Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values, and the reason given for an address export.": "Wer Personen, Gruppen, Funktionen und Amtszeiten erstellt, geändert oder gelöscht hat und wer sie exportiert hat. Es werden nur die Namen der geänderten Felder festgehalten, nicht ihre Werte, und bei Adressexporten der angegebene Grund.",
         "Yearly gift for %1$s (%2$s)": "Jahresgeschenk für %1$s (%2$s)",
         "Yearly gifts {year}": "Jahresgeschenke {year}",
         "Years of service that are celebrated, separated by commas. Groups can override this list.": "Dienstjahre, die gefeiert werden, durch Kommas getrennt. Gruppen können diese Liste überschreiben.",
@@ -243,9 +266,41 @@ OC.L10N.register(
             "vor %n Tag",
             "vor %n Tagen"
         ],
+        "_%n of them has no complete address (street, postal code and city)._::_%n of them have no complete address (street, postal code and city)._": [
+            "%n davon hat keine vollständige Adresse (Straße, PLZ und Ort).",
+            "%n davon haben keine vollständige Adresse (Straße, PLZ und Ort)."
+        ],
+        "_%n person with a function between {from} and {to}, among the current members of your groups_::_%n persons with a function between {from} and {to}, among the current members of your groups_": [
+            "%n Person mit einer Funktion zwischen {from} und {to}, unter den aktuellen Mitgliedern Ihrer Gruppen",
+            "%n Personen mit einer Funktion zwischen {from} und {to}, unter den aktuellen Mitgliedern Ihrer Gruppen"
+        ],
+        "_%n person with a function between {from} and {to}_::_%n persons with a function between {from} and {to}_": [
+            "%n Person mit einer Funktion zwischen {from} und {to}",
+            "%n Personen mit einer Funktion zwischen {from} und {to}"
+        ],
+        "_%n person with a function on {date}, among the current members of your groups_::_%n persons with a function on {date}, among the current members of your groups_": [
+            "%n Person mit einer Funktion am {date}, unter den aktuellen Mitgliedern Ihrer Gruppen",
+            "%n Personen mit einer Funktion am {date}, unter den aktuellen Mitgliedern Ihrer Gruppen"
+        ],
+        "_%n person with a function on {date}_::_%n persons with a function on {date}_": [
+            "%n Person mit einer Funktion am {date}",
+            "%n Personen mit einer Funktion am {date}"
+        ],
+        "_%n person_::_%n persons_": [
+            "%n Person",
+            "%n Personen"
+        ],
         "_%n year old_::_%n years old_": [
             "%n Jahr alt",
             "%n Jahre alt"
+        ],
+        "_Addresses of %n person_::_Addresses of %n persons_": [
+            "Adressen von %n Person",
+            "Adressen von %n Personen"
+        ],
+        "_Export the names and postal addresses of %n person?_::_Export the names and postal addresses of %n persons?_": [
+            "Namen und Postadressen von %n Person exportieren?",
+            "Namen und Postadressen von %n Personen exportieren?"
         ],
         "_Next %n day_::_Next %n days_": [
             "Nächster %n Tag",

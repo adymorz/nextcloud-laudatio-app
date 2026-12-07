@@ -8,14 +8,15 @@ import type { PersonDetail, PersonInput } from '../types'
 
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { parseIsoDate, toIsoDate } from '../dates'
+import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
+import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
+import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
 
 const props = defineProps<{
@@ -75,9 +76,25 @@ function optional(value: string): string | null {
  * Creates or updates the person.
  */
 async function save() {
-	// The Save button bypasses the form validation, which catches an
-	// incomplete date: the browser reports it as empty
-	if (!valid.value || !form.value?.reportValidity()) {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
+	// Firefox only reports a digit typed over the date of birth when the field
+	// loses focus, e.g. with Enter. The browser may also have completed the
+	// date as the field lost focus: show it before saving.
+	endDateTyping()
+	if (holdBackCompletedDate()) {
+		return
+	}
+	// The form has novalidate, so that Enter reaches save() while Firefox
+	// still waits for a digit. The browser checks the form here instead, for
+	// Enter and Save: empty names, an incomplete date
+	if (!form.value?.reportValidity() || !valid.value) {
+		return
+	}
+	if (dateOfBirth.value !== null && !isCompleteDate(dateOfBirth.value)) {
 		return
 	}
 	saving.value = true
@@ -114,13 +131,16 @@ async function save() {
 		v-model:open="open"
 		:name="person === null ? t('laudatio', 'New person') : t('laudatio', 'Edit person')"
 		size="normal">
-		<form ref="form" class="form" @submit.prevent="save">
+		<form
+			ref="form"
+			class="form"
+			novalidate
+			@submit.prevent="save">
 			<NcTextField v-model="firstName" :label="t('laudatio', 'First name')" required />
 			<NcTextField v-model="lastName" :label="t('laudatio', 'Last name')" required />
-			<NcDateTimePickerNative
+			<DateField
 				id="laudatio-date-of-birth"
 				v-model="dateOfBirth"
-				type="date"
 				:max="new Date()"
 				:label="t('laudatio', 'Date of birth')" />
 			<p class="form__hint">

@@ -12,7 +12,8 @@ Releases go to the [Nextcloud App Store](https://apps.nextcloud.com/apps/laudati
 1. Set the new version with `ddev npm version X.Y.Z`. It writes the version to `package.json`, `package-lock.json` and [appinfo/info.xml](appinfo/info.xml), but doesn't commit or tag (see [.npmrc](.npmrc)).
 2. In [CHANGELOG.md](CHANGELOG.md), rename `## [Unreleased]` to `## X.Y.Z – YYYY-MM-DD` and add a new empty `## [Unreleased]` above it. The App Store only finds headings that start with the plain version (no brackets). Pre-releases (`X.Y.Z-beta.1`) take their notes from `## [Unreleased]`.
 3. Retake the screenshots in `screenshots/` if the UI changed; the App Store loads them from the `main` branch of the mirror.
-4. Merge to `main`, then tag the merged commit on `main` and push: `git switch main && git pull && git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. Check the date fields in Firefox and Chromium with `ddev exec node scripts/date-fields.mjs` (preparation in [scripts/date-fields.mjs](scripts/date-fields.mjs)). Partly typed dates depend on how Vue and @nextcloud/vue render, which the unit tests only cover in part, so this matters most after updating them.
+5. Merge to `main`, then tag the merged commit on `main` and push: `git switch main && git pull && git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 Before tagging, `ddev npm run version:check -- vX.Y.Z` checks the versions against the tag and `ddev exec scripts/release-notes.sh` prints the release notes.
 

@@ -14,6 +14,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ref } from 'vue'
 import { api, errorMessage } from '../api'
 import { toIsoDate } from '../dates'
+import { downloadFile } from '../download'
 import { showErrorText } from '../toast'
 
 const exporting = ref(false)
@@ -28,12 +29,7 @@ async function download() {
 	exporting.value = true
 	try {
 		const data = await api.exportData()
-		const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, '\t')], { type: 'application/json' }))
-		const link = document.createElement('a')
-		link.href = url
-		link.download = `laudatio-export-${toIsoDate(new Date())}.json`
-		link.click()
-		URL.revokeObjectURL(url)
+		downloadFile(JSON.stringify(data, null, '\t'), 'application/json', `laudatio-export-${toIsoDate(new Date())}.json`)
 	} catch (error) {
 		showErrorText(errorMessage(error))
 	} finally {

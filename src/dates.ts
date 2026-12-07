@@ -12,15 +12,27 @@ import { getCanonicalLocale, n, t } from '@nextcloud/l10n'
  */
 export function parseIsoDate(value: string): Date {
 	const [year, month, day] = value.split('-').map(Number)
-	return new Date(year!, month! - 1, day!)
+	// Not new Date(year, …), which takes the years 0 to 99 as 1900 to 1999
+	const date = new Date(2000, 0, 1)
+	date.setFullYear(year!, month! - 1, day!)
+	return date
+}
+
+/**
+ * @param date Date of a date field, invalid while it is partly typed
+ * @return Whether it holds a complete date
+ */
+export function isCompleteDate(date: Date | null): date is Date {
+	return date !== null && !Number.isNaN(date.getTime())
 }
 
 /**
  * @param date Local date
  */
 export function toIsoDate(date: Date): string {
-	const pad = (value: number) => String(value).padStart(2, '0')
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+	const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+	// The year too, while it is typed in a date field it can have fewer digits
+	return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /**

@@ -74,6 +74,11 @@ watch(open, (isOpen) => {
  * Moves the function to the selected group.
  */
 async function save() {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
 	const group = target.value
 	// The warning asks to rename one of the functions first
 	if (group === null || duplicateWarning.value !== null) {

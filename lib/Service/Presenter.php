@@ -19,6 +19,7 @@ use OCA\Laudatio\Db\Person;
 use OCA\Laudatio\Db\PersonMapper;
 use OCA\Laudatio\Db\Slice;
 use OCA\Laudatio\Db\SliceMapper;
+use OCA\Laudatio\Model\ActivePeriod;
 use OCA\Laudatio\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUserManager;
@@ -151,19 +152,22 @@ class Presenter {
 
 	/**
 	 * @param list<Slice> $slices all slices of the person
+	 * @param ActivePeriod|null $period the period the person list is filtered by, adds the slices it covers
 	 * @return LaudatioPerson
 	 */
-	public function person(Person $person, array $slices, string $viewer): array {
+	public function person(Person $person, array $slices, string $viewer, ?ActivePeriod $period = null): array {
 		$sensitive = $this->access->canSeeSensitive($viewer, $person->getId());
 		$birth = $person->getDateOfBirth();
 		$today = $this->clock->today();
+		$visible = $this->visibleSlices($slices, $viewer);
 		$current = array_filter(
-			$this->visibleSlices($slices, $viewer),
+			$visible,
 			static function (Slice $slice) use ($today): bool {
 				$end = $slice->getEndDate();
 				return $end === null || Dates::compare($end, $today) >= 0;
 			},
 		);
+		$inPeriod = $period === null ? null : array_filter($visible, $period->covers(...));
 		return [
 			'id' => $person->getId(),
 			'firstName' => $person->getFirstName(),
@@ -181,6 +185,7 @@ class Presenter {
 			'email' => $sensitive ? $person->getEmail() : null,
 			'sensitiveVisible' => $sensitive,
 			'currentFunctions' => array_map(fn (Slice $slice): array => $this->slice($slice, $viewer), array_values($current)),
+			'periodFunctions' => $inPeriod === null ? null : array_map(fn (Slice $slice): array => $this->slice($slice, $viewer), array_values($inPeriod)),
 		];
 	}
 
@@ -239,6 +244,7 @@ class Presenter {
 			'entityId' => $entry->getEntityId(),
 			'entityLabel' => $this->entityLabel($entry->getEntityType(), $entry->getEntityId()),
 			'changedFields' => $entry->getChangedFieldList(),
+			'reason' => $entry->getReason(),
 			'createdAt' => $entry->getCreatedAt(),
 		];
 	}

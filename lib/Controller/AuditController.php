@@ -40,6 +40,7 @@ class AuditController extends BaseOCSController {
 	 *
 	 * @param int $limit Number of entries, 1 to 200
 	 * @param int $offset Number of entries to skip
+	 * @param bool $addressExports Whether to include an entry for each person of an address export; the entry for the whole export (entity type addresses, with the number of persons as entity ID) is always included
 	 * @return DataResponse<Http::STATUS_OK, LaudatioAuditPage, array{}>
 	 * @throws OCSForbiddenException Not a manager
 	 *
@@ -47,13 +48,13 @@ class AuditController extends BaseOCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/audit')]
-	public function index(int $limit = 50, int $offset = 0): DataResponse {
+	public function index(int $limit = 50, int $offset = 0, bool $addressExports = false): DataResponse {
 		$userId = $this->currentUserId();
 		$this->call(fn () => $this->access->requireManager($userId));
-		$entries = $this->audit->findPage(max(1, min(200, $limit)), max(0, $offset));
+		$entries = $this->audit->findPage(max(1, min(200, $limit)), max(0, $offset), $addressExports);
 		return new DataResponse([
 			'entries' => array_map($this->presenter->auditEntry(...), $entries),
-			'total' => $this->audit->count(),
+			'total' => $this->audit->count($addressExports),
 		]);
 	}
 }

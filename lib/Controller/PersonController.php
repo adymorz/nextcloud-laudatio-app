@@ -49,22 +49,31 @@ class PersonController extends BaseOCSController {
 	 * members of their groups. Date of birth, contact data and notes are only
 	 * included when the user may see them.
 	 *
+	 * With activeFrom, only persons with a term on that day are listed; with
+	 * activeTo as well, persons with a term on at least one day of the period.
+	 * Both days are included. Only terms in groups the user may see count, and
+	 * periodFunctions holds these terms; without a period it is null.
+	 *
+	 * @param string|null $activeFrom Only persons active on this day (YYYY-MM-DD), or from this day on if activeTo is set
+	 * @param string|null $activeTo Last day of the period (YYYY-MM-DD), requires activeFrom
 	 * @return DataResponse<Http::STATUS_OK, list<LaudatioPerson>, array{}>
+	 * @throws OCSBadRequestException Invalid dates
 	 * @throws OCSForbiddenException No access to the app
 	 *
 	 * 200: Persons returned
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/persons')]
-	public function index(): DataResponse {
+	public function index(?string $activeFrom = null, ?string $activeTo = null): DataResponse {
 		$userId = $this->currentUserId();
-		$persons = $this->call(function () use ($userId): array {
+		[$persons, $period] = $this->call(function () use ($userId, $activeFrom, $activeTo): array {
 			$this->access->requireAccess($userId);
-			return $this->persons->findAll($this->access->getVisiblePersonIds($userId));
+			$period = $this->persons->parsePeriod($activeFrom, $activeTo);
+			return [$this->persons->findVisible($userId, $period), $period];
 		});
 		$slices = $this->persons->getSlicesByPerson(array_map(static fn ($p): int => $p->getId(), $persons));
 		return new DataResponse(array_map(
-			fn ($person): array => $this->presenter->person($person, $slices[$person->getId()] ?? [], $userId),
+			fn ($person): array => $this->presenter->person($person, $slices[$person->getId()] ?? [], $userId, $period),
 			$persons,
 		));
 	}

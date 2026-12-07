@@ -14,7 +14,8 @@ use OCP\DB\Types;
 
 /**
  * Audit log entry. Only stores IDs and names of changed fields, never values,
- * so no personal data survives the deletion of a person.
+ * so no personal data survives the deletion of a person. The entries of an
+ * address export also hold the reason the manager gave for it.
  *
  * @method string|null getActorUid()
  * @method void setActorUid(?string $actorUid)
@@ -26,6 +27,8 @@ use OCP\DB\Types;
  * @method void setEntityId(int $entityId)
  * @method string|null getChangedFields()
  * @method void setChangedFields(?string $changedFields)
+ * @method string|null getReason()
+ * @method void setReason(?string $reason)
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $createdAt)
  */
@@ -42,6 +45,8 @@ class AuditEntry extends Entity {
 	protected ?int $entityId = null;
 	/** JSON encoded list of field names */
 	protected ?string $changedFields = null;
+	/** Reason given for an address export, null for other entries */
+	protected ?string $reason = null;
 	protected int $createdAt = 0;
 
 	public function __construct() {
@@ -50,6 +55,7 @@ class AuditEntry extends Entity {
 		$this->addType('entityType', Types::STRING);
 		$this->addType('entityId', Types::BIGINT);
 		$this->addType('changedFields', Types::TEXT);
+		$this->addType('reason', Types::TEXT);
 		$this->addType('createdAt', Types::BIGINT);
 	}
 

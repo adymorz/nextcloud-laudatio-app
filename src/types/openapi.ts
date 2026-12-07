@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ocs/v2.php/apps/laudatio/api/v1/export/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the names and postal addresses of persons as an Excel file
+         * @description The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log, with the reason.
+         */
+        post: operations["import_export-addresses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ocs/v2.php/apps/laudatio/api/v1/import": {
         parameters: {
             query?: never;
@@ -236,6 +256,7 @@ export interface paths {
         /**
          * List the persons visible to the current user
          * @description Managers see all persons, responsible and interested users the current members of their groups. Date of birth, contact data and notes are only included when the user may see them.
+         *     With activeFrom, only persons with a term on that day are listed; with activeTo as well, persons with a term on at least one day of the period. Both days are included. Only terms in groups the user may see count, and periodFunctions holds these terms; without a period it is null.
          */
         get: operations["person-index"];
         put?: never;
@@ -311,6 +332,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddressExport: {
+            file: string;
+        };
         AuditEntry: {
             /** Format: int64 */
             id: number;
@@ -321,6 +345,7 @@ export interface components {
             entityId: number;
             entityLabel: string | null;
             changedFields: string[];
+            reason: string | null;
             /** Format: int64 */
             createdAt: number;
         };
@@ -466,6 +491,7 @@ export interface components {
             email: string | null;
             sensitiveVisible: boolean;
             currentFunctions: components["schemas"]["Slice"][];
+            periodFunctions: components["schemas"]["Slice"][] | null;
         };
         PersonDetail: {
             /** Format: int64 */
@@ -485,6 +511,7 @@ export interface components {
             email: string | null;
             sensitiveVisible: boolean;
             currentFunctions: components["schemas"]["Slice"][];
+            periodFunctions: components["schemas"]["Slice"][] | null;
             slices: components["schemas"]["Slice"][];
         };
         Slice: {
@@ -524,6 +551,8 @@ export interface operations {
                 limit?: number;
                 /** @description Number of entries to skip */
                 offset?: number;
+                /** @description Whether to include an entry for each person of an address export; the entry for the whole export (entity type addresses, with the number of persons as entity ID) is always included */
+                addressExports?: boolean;
             };
             header: {
                 /** @description Required to be true for the API request to pass */
@@ -1476,6 +1505,88 @@ export interface operations {
             };
         };
     };
+    "import_export-addresses": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required to be true for the API request to pass */
+                "OCS-APIRequest": boolean;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description IDs of the persons to export */
+                    personIds: number[];
+                    /**
+                     * @description Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person
+                     * @default
+                     */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Excel file returned, encoded as base64 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: components["schemas"]["AddressExport"];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid list of persons or missing reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Not a manager */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     "import_export-import": {
         parameters: {
             query?: never;
@@ -1690,7 +1801,12 @@ export interface operations {
     };
     "person-index": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only persons active on this day (YYYY-MM-DD), or from this day on if activeTo is set */
+                activeFrom?: string | null;
+                /** @description Last day of the period (YYYY-MM-DD), requires activeFrom */
+                activeTo?: string | null;
+            };
             header: {
                 /** @description Required to be true for the API request to pass */
                 "OCS-APIRequest": boolean;
@@ -1710,6 +1826,20 @@ export interface operations {
                         ocs: {
                             meta: components["schemas"]["OCSMeta"];
                             data: components["schemas"]["Person"][];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid dates */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ocs: {
+                            meta: components["schemas"]["OCSMeta"];
+                            data: unknown;
                         };
                     };
                 };

@@ -12,6 +12,7 @@ namespace OCA\Laudatio\Controller;
 use OCA\Laudatio\Exception\ConflictException;
 use OCA\Laudatio\ResponseDefinitions;
 use OCA\Laudatio\Service\AccessService;
+use OCA\Laudatio\Service\AddressExportService;
 use OCA\Laudatio\Service\ExportService;
 use OCA\Laudatio\Service\ImportService;
 use OCP\AppFramework\Http;
@@ -25,6 +26,7 @@ use OCP\IUserSession;
 
 /**
  * @psalm-import-type LaudatioExport from ResponseDefinitions
+ * @psalm-import-type LaudatioAddressExport from ResponseDefinitions
  * @psalm-import-type LaudatioImportResult from ResponseDefinitions
  * @psalm-import-type LaudatioError from ResponseDefinitions
  */
@@ -34,6 +36,7 @@ class ImportExportController extends BaseOCSController {
 		IUserSession $userSession,
 		AccessService $access,
 		private ExportService $exportService,
+		private AddressExportService $addressExportService,
 		private ImportService $importService,
 	) {
 		parent::__construct($request, $userSession, $access);
@@ -56,6 +59,32 @@ class ImportExportController extends BaseOCSController {
 			return $this->exportService->export($userId);
 		});
 		return new DataResponse($export);
+	}
+
+	/**
+	 * Export the names and postal addresses of persons as an Excel file
+	 *
+	 * The file (XLSX) holds every value as text, so spreadsheets convert
+	 * nothing. The rows follow the order of the IDs; unknown IDs are left out.
+	 * Every exported person is written to the audit log, with the reason.
+	 *
+	 * @param list<int> $personIds IDs of the persons to export
+	 * @param string $reason Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person
+	 * @return DataResponse<Http::STATUS_OK, LaudatioAddressExport, array{}>
+	 * @throws OCSBadRequestException Invalid list of persons or missing reason
+	 * @throws OCSForbiddenException Not a manager
+	 *
+	 * 200: Excel file returned, encoded as base64
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/export/addresses')]
+	public function addresses(array $personIds, string $reason = ''): DataResponse {
+		$userId = $this->currentUserId();
+		$file = $this->call(function () use ($userId, $personIds, $reason): string {
+			$this->access->requireManager($userId);
+			return $this->addressExportService->export($userId, $personIds, $reason);
+		});
+		return new DataResponse(['file' => base64_encode($file)]);
 	}
 
 	/**

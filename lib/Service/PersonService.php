@@ -18,6 +18,7 @@ use OCA\Laudatio\Db\SliceMapper;
 use OCA\Laudatio\Exception\ConflictException;
 use OCA\Laudatio\Exception\NotFoundException;
 use OCA\Laudatio\Exception\ValidationException;
+use OCA\Laudatio\Model\ActivePeriod;
 use OCA\Laudatio\Model\PersonInput;
 use OCA\Laudatio\Model\SliceInput;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -78,6 +79,57 @@ class PersonService {
 			return $this->personMapper->findAll();
 		}
 		return $ids === [] ? [] : $this->personMapper->findByIds($ids);
+	}
+
+	/**
+	 * The persons the user may see, with a period only those with a term on
+	 * at least one of its days. Only terms in groups the user may see count.
+	 *
+	 * @param ActivePeriod|null $period null for no filter
+	 * @return list<Person>
+	 */
+	public function findVisible(string $userId, ?ActivePeriod $period): array {
+		$ids = $this->access->getVisiblePersonIds($userId);
+		if ($period !== null) {
+			$active = $this->sliceMapper->findPersonIdsActiveBetween($period->from, $period->to, $this->access->getVisibleGroupIds($userId));
+			$ids = $ids === null ? $active : array_values(array_intersect($ids, $active));
+		}
+		return $this->findAll($ids);
+	}
+
+	/**
+	 * The period of the person list filter: $activeFrom alone is a single day,
+	 * with $activeTo the days from one to the other.
+	 *
+	 * @param string|null $activeFrom YYYY-MM-DD, null or empty for no filter
+	 * @param string|null $activeTo YYYY-MM-DD, null or empty for a single day
+	 * @return ActivePeriod|null null for no filter
+	 * @throws ValidationException
+	 */
+	public function parsePeriod(?string $activeFrom, ?string $activeTo): ?ActivePeriod {
+		$activeFrom = $activeFrom ?? '';
+		$activeTo = $activeTo ?? '';
+		if ($activeFrom === '') {
+			if ($activeTo !== '') {
+				throw new ValidationException($this->l10n->t('Set the first date of the period too.'));
+			}
+			return null;
+		}
+		$from = Dates::parse($activeFrom);
+		$to = $activeTo === '' ? $from : Dates::parse($activeTo);
+		if ($from === null || $to === null) {
+			throw new ValidationException($this->l10n->t('The dates of the period must be valid dates (YYYY-MM-DD).'));
+		}
+		foreach ([$from, $to] as $date) {
+			$year = (int)$date->format('Y');
+			if ($year < self::MIN_YEAR || $year > self::MAX_YEAR) {
+				throw new ValidationException($this->l10n->t('The dates of the period must be between %1$d and %2$d.', [self::MIN_YEAR, self::MAX_YEAR]));
+			}
+		}
+		if (Dates::compare($to, $from) < 0) {
+			throw new ValidationException($this->l10n->t('The end of the period must not be before its start.'));
+		}
+		return new ActivePeriod($from, $to);
 	}
 
 	/**

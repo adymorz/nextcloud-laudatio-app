@@ -20,6 +20,17 @@
             }
         },
         "schemas": {
+            "AddressExport": {
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string"
+                    }
+                }
+            },
             "AuditEntry": {
                 "type": "object",
                 "required": [
@@ -30,6 +41,7 @@
                     "entityId",
                     "entityLabel",
                     "changedFields",
+                    "reason",
                     "createdAt"
                 ],
                 "properties": {
@@ -64,6 +76,10 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "reason": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "createdAt": {
                         "type": "integer",
@@ -586,7 +602,8 @@
                     "otherPhone",
                     "email",
                     "sensitiveVisible",
-                    "currentFunctions"
+                    "currentFunctions",
+                    "periodFunctions"
                 ],
                 "properties": {
                     "id": {
@@ -650,6 +667,13 @@
                         "items": {
                             "$ref": "#/components/schemas/Slice"
                         }
+                    },
+                    "periodFunctions": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "$ref": "#/components/schemas/Slice"
+                        }
                     }
                 }
             },
@@ -672,6 +696,7 @@
                     "email",
                     "sensitiveVisible",
                     "currentFunctions",
+                    "periodFunctions",
                     "slices"
                 ],
                 "properties": {
@@ -733,6 +758,13 @@
                     },
                     "currentFunctions": {
                         "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Slice"
+                        }
+                    },
+                    "periodFunctions": {
+                        "type": "array",
+                        "nullable": true,
                         "items": {
                             "$ref": "#/components/schemas/Slice"
                         }
@@ -856,6 +888,15 @@
                             "type": "integer",
                             "format": "int64",
                             "default": 0
+                        }
+                    },
+                    {
+                        "name": "addressExports",
+                        "in": "query",
+                        "description": "Whether to include an entry for each person of an address export; the entry for the whole export (entity type addresses, with the number of persons as entity ID) is always included",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
                         }
                     },
                     {
@@ -2857,6 +2898,180 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/laudatio/api/v1/export/addresses": {
+            "post": {
+                "operationId": "import_export-addresses",
+                "summary": "Export the names and postal addresses of persons as an Excel file",
+                "description": "The file (XLSX) holds every value as text, so spreadsheets convert nothing. The rows follow the order of the IDs; unknown IDs are left out. Every exported person is written to the audit log, with the reason.",
+                "tags": [
+                    "import_export"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "personIds"
+                                ],
+                                "properties": {
+                                    "personIds": {
+                                        "type": "array",
+                                        "description": "IDs of the persons to export",
+                                        "items": {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
+                                    },
+                                    "reason": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Why the addresses are exported, at most 500 characters; recorded in the audit log with every exported person"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Excel file returned, encoded as base64",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AddressExport"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid list of persons or missing reason",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not a manager",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/laudatio/api/v1/import": {
             "post": {
                 "operationId": "import_export-import",
@@ -3312,7 +3527,7 @@
             "get": {
                 "operationId": "person-index",
                 "summary": "List the persons visible to the current user",
-                "description": "Managers see all persons, responsible and interested users the current members of their groups. Date of birth, contact data and notes are only included when the user may see them.",
+                "description": "Managers see all persons, responsible and interested users the current members of their groups. Date of birth, contact data and notes are only included when the user may see them.\nWith activeFrom, only persons with a term on that day are listed; with activeTo as well, persons with a term on at least one day of the period. Both days are included. Only terms in groups the user may see count, and periodFunctions holds these terms; without a period it is null.",
                 "tags": [
                     "person"
                 ],
@@ -3325,6 +3540,26 @@
                     }
                 ],
                 "parameters": [
+                    {
+                        "name": "activeFrom",
+                        "in": "query",
+                        "description": "Only persons active on this day (YYYY-MM-DD), or from this day on if activeTo is set",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "activeTo",
+                        "in": "query",
+                        "description": "Last day of the period (YYYY-MM-DD), requires activeFrom",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
                     {
                         "name": "OCS-APIRequest",
                         "in": "header",
@@ -3363,6 +3598,34 @@
                                                         "$ref": "#/components/schemas/Person"
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid dates",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
                                             }
                                         }
                                     }

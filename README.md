@@ -14,6 +14,7 @@ Requires Nextcloud 34 or 35 (PHP 8.2 or newer). Available in English and German.
 ## Features
 
 - **Persons** with optional date of birth, address, phone numbers, email address and notes, and their **functions** over time (e.g. "Treasurer" from 2021 to 2024, a *term*) in **groups** (e.g. "Board").
+- **Person list** with a search by name, function or group and a filter for the persons who held a function on a day or in a period, which then shows the functions of that time. Responsible and interested users filter among the current members of their groups, as the list says. Managers export the names and postal addresses of the persons in the list as an Excel file, e.g. for letters.
 - **Birthdays and anniversaries** are generated automatically for the next 400 days, for every person who currently holds a function (birthdays only for persons with a date of birth).
 - **Yearly gifts**: functions can be marked "One gift per year", so the responsible person is reminded to present one gift per calendar year to everybody holding them.
 - **Calendar**: everybody involved in a group gets a read-only calendar "Birthdays & anniversaries" in the Calendar app and on CalDAV devices, with a reminder before each event (yearly gifts have no fixed day and are not in the calendar).
@@ -56,6 +57,7 @@ Managers find both under **Import & export** in the app navigation.
 - The **export** is a JSON file with all groups, functions, persons and terms, including dates of birth, contact data and notes. It holds no references to Nextcloud users, so it fits any Nextcloud. See [Privacy and data protection](#privacy-and-data-protection) before you store or pass on the file.
 - **Not exported**: responsible and interested users, events with their "congratulated" and "presented" marks, the audit log and the settings. The events are generated again from the terms.
 - The **import** only works while the app contains no groups and no persons. The whole file is checked first, then it is imported completely or not at all. Every created group, function, person and term appears in the audit log.
+- The **address export** is on the **Persons** page: "Export addresses" downloads first and last name, street, house number, postal code, city and country of the persons in the list, with the search and the dates applied, as an Excel file. It first asks for a reason, required and recorded in the audit log, and says how many persons lack a street, postal code or city. The file name contains the dates and the search. All values are stored as text, so Excel keeps postal codes like 01067 and house numbers like 12-14 as they are and never runs a value as a formula. The audit log shows each export with the number of persons and the reason, and records every exported person with the reason, shown with "Show each exported person".
 - **After an import**, assign a responsible person to every group, because nobody gets reminders until then. Check the admin settings too: groups without their own anniversary years use the global list of this Nextcloud. Yearly gifts of the current year appear as open again.
 
 To restore a backup over existing data, an administrator first empties the app. This also deletes the audit log and all settings, including the manager group:
@@ -76,12 +78,12 @@ Then the administrator imports the file in the app and sets the admin settings a
 
 Laudatio stores personal data of people who usually have no Nextcloud account. What you should know as the organization responsible for that data:
 
-- **What is stored**: first and last name, date of birth (optional, for persons who don't want to share it), address, phone numbers, email address and free-text notes per person; their terms (function, group, start and end date with their sources, free-text notes); the generated events with their "congratulated" marks; who was already notified about which event; and the audit log (IDs and field names only).
+- **What is stored**: first and last name, date of birth (optional, for persons who don't want to share it), address, phone numbers, email address and free-text notes per person; their terms (function, group, start and end date with their sources, free-text notes); the generated events with their "congratulated" marks; who was already notified about which event; and the audit log (IDs and field names, and the reason a manager gave for an address export).
 - **Where**: only in the app's own tables of your Nextcloud database (`laudatio_*`). Nothing is sent to any other server.
 - **Who sees what**: see [Roles](#roles). Date of birth, contact data, notes and the sources of term dates are shown to managers and the responsible persons only, in the app and in its API.
-- **Where data leaves the database**: Nextcloud notifications hold only the event ID and render the title when shown. Reminder emails carry the title (name, age or years of service, function) and the date. The CalDAV calendar carries the title and the date to the devices of the responsible and interested users. The printed data sheet carries everything but the notes of the person: it includes the terms the printing user may see, with their sources and notes (managers all terms, responsible persons those in their groups). The printed overview carries the groups the printing user may see with their responsible users and current persons, the functions of these persons and the start date of functions that begin later. Interested users never get the age. An export carries all persons with their dates of birth, contact data and notes as an unencrypted file to the device of the manager who downloads it; storing that file safely is up to you.
-- **Logging**: the audit log records who created, changed or deleted what and which fields, never the values, and who exported the data. The same entries go to the Nextcloud audit log (admin_audit app) as critical actions. The Nextcloud log contains no personal data of persons.
-- **Deletion**: deleting a person removes their terms, events, notifications and reminders; the audit log keeps the person's ID only. Removing the date of birth of a person deletes all their birthday events, also past ones, with their notifications; reminder emails that were already sent cannot be recalled. Deleting a function or group requires removing its terms first. After a reorganization, a function can instead be moved to another group together with all its terms. Persons stay until a manager deletes them, there is no automatic retention. Export files are outside the app: a deleted person stays in earlier exports until you delete those files.
+- **Where data leaves the database**: Nextcloud notifications hold only the event ID and render the title when shown. Reminder emails carry the title (name, age or years of service, function) and the date. The CalDAV calendar carries the title and the date to the devices of the responsible and interested users. The printed data sheet carries everything but the notes of the person: it includes the terms the printing user may see, with their sources and notes (managers all terms, responsible persons those in their groups). The printed overview carries the groups the printing user may see with their responsible users and current persons, the functions of these persons and the start date of functions that begin later. Interested users never get the age. An export carries all persons with their dates of birth, contact data and notes as an unencrypted file to the device of the manager who downloads it; storing that file safely is up to you. The same applies to an address export, an Excel file with the names and postal addresses of the persons in the list.
+- **Logging**: the audit log records who created, changed or deleted what and which fields, never the values, who exported the data, and each address export with the number of persons, the reason and whose name and address it contained (shown in the app with "Show each exported person"). The same entries go to the Nextcloud audit log (admin_audit app) as critical actions, without the reasons: they are free text. The Nextcloud log contains no personal data of persons.
+- **Deletion**: deleting a person removes their terms, events, notifications and reminders; the audit log keeps the person's ID only, and the reasons of address exports, which the export dialog asks to give without names. Reasons can't be changed or deleted afterwards, only `occ laudatio:purge` removes them with all other data. Removing the date of birth of a person deletes all their birthday events, also past ones, with their notifications; reminder emails that were already sent cannot be recalled. Deleting a function or group requires removing its terms first. After a reorganization, a function can instead be moved to another group together with all its terms. Persons stay until a manager deletes them, there is no automatic retention. Export files are outside the app: a deleted person stays in earlier exports until you delete those files.
 - **Everything at once**: `occ laudatio:purge` deletes all tables, settings, notifications and the background job of the app, see [Uninstalling](#uninstalling).
 
 ## Installation
@@ -136,6 +138,7 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 | `ddev npm run watch` | Rebuild the frontend on every change |
 | `ddev npm run lint` / `ddev npm run stylelint` | Lint JavaScript/TypeScript/Vue and styles |
 | `ddev npm run typecheck` | Type check the frontend |
+| `ddev npm test` | Unit tests of the frontend (Vitest), see [Testing](#testing) |
 | `ddev composer lint` | Check PHP syntax |
 | `ddev composer cs:check` / `ddev composer cs:fix` | Check / fix the PHP coding style |
 | `ddev composer psalm` | Static analysis |
@@ -149,6 +152,7 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 | `ddev npm version X.Y.Z` | Set the app version in `appinfo/info.xml`, `package.json` and `package-lock.json`, see [RELEASING.md](RELEASING.md) |
 | `ddev exec scripts/appstore-package.sh` | Build the unsigned App Store archive in `build/appstore/` (after `ddev npm run build`), see [RELEASING.md](RELEASING.md) |
 | `ddev exec node scripts/screenshots.mjs` | Retake the App Store screenshots with headless Chromium, see the preparation in [scripts/screenshots.mjs](scripts/screenshots.mjs) |
+| `ddev exec node scripts/date-fields.mjs` | Check the date fields in headless Firefox and Chromium, see the preparation in [scripts/date-fields.mjs](scripts/date-fields.mjs) |
 | `ddev occ <command>` | Run Nextcloud's `occ`, e.g. `ddev occ app:list` |
 | `ddev occ log:watch` | Follow the Nextcloud log |
 | `ddev mailpit` | Open Mailpit to see sent mails |
@@ -158,7 +162,9 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 
 ### Testing
 
-All tests boot Nextcloud ([tests/bootstrap.php](tests/bootstrap.php)), so they run inside DDEV or in CI. The `unit` suite uses mocks only. The `integration` suite writes to the database of the instance and removes the rows it created afterwards; run it on a development instance only. CI runs both suites on Nextcloud 34 and 35 with SQLite.
+All PHP tests boot Nextcloud ([tests/bootstrap.php](tests/bootstrap.php)), so they run inside DDEV or in CI. The `unit` suite uses mocks only. The `integration` suite writes to the database of the instance and removes the rows it created afterwards; run it on a development instance only. CI runs both suites on Nextcloud 34 and 35 with SQLite.
+
+The frontend unit tests (`ddev npm test`, `src/**/*.spec.ts`) run with Vitest in a simulated DOM, also in CI. How a browser handles a partly typed date can only be seen in the browser itself: `ddev exec node scripts/date-fields.mjs` checks the date fields in headless Firefox and Chromium, before each release (see [RELEASING.md](RELEASING.md)).
 
 ### Debugging with Xdebug
 
