@@ -85,8 +85,9 @@ async function save() {
 	if (holdBackCompletedDate()) {
 		return
 	}
-	// Enter in a field bypasses the disabled Save button: the form validation
-	// reports an incomplete date to the user
+	// The form has novalidate, so that Enter reaches save() while Firefox
+	// still waits for a digit. The browser checks the form here instead, for
+	// Enter, which bypasses the disabled Save button: an incomplete date
 	if (!form.value?.reportValidity()) {
 		return
 	}
@@ -123,7 +124,11 @@ async function save() {
 		v-model:open="open"
 		:name="slice === null ? t('laudatio', 'Assign function') : t('laudatio', 'Edit term')"
 		size="normal">
-		<form ref="form" class="form" @submit.prevent="save">
+		<form
+			ref="form"
+			class="form"
+			novalidate
+			@submit.prevent="save">
 			<NcSelect
 				v-model="fn"
 				:options="options"

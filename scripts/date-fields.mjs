@@ -6,10 +6,11 @@
 /*
  * Checks the date fields by keyboard in headless Firefox and Chromium against
  * the DDEV instance: deleting a part of a date keeps the other parts, typing
- * over a date gives the typed date, also with Enter right after one digit,
- * and Save stores no date the user hasn't seen. The unit tests can't show this, as each browser handles partly typed
- * dates its own way. Run it before a release, and above all after updating
- * Vue or @nextcloud/vue.
+ * over a date gives the typed date, also with Enter right after one digit
+ * typed over a part or into a deleted one, Save and Enter store no date the
+ * user hasn't seen, and the focus stays in the field. The unit tests can't
+ * show this, as each browser handles partly typed dates its own way. Run it
+ * before a release, and above all after updating Vue or @nextcloud/vue.
  *
  * One-time preparation in the web container (not part of the image):
  *   ddev exec sudo apt-get install -y chromium firefox-esr
@@ -107,6 +108,7 @@ async function run(name) {
 	const dialogOpen = () => page.evaluate(() => !!document.querySelector('[role="dialog"] form'))
 	const saveDisabled = () => page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent.trim() === 'Save').disabled)
 	const removalWarning = () => page.evaluate(() => !!document.querySelector('[role="dialog"] .notecard'))
+	const focused = () => page.evaluate(() => document.activeElement?.id ?? '')
 
 	/**
 	 * Clicks the first part of a date field, the month in English.
@@ -144,13 +146,24 @@ async function run(name) {
 		await dialogClosed()
 	}
 
+	/**
+	 * Closes a dialog that a failed check left open, so the next steps still run.
+	 */
+	async function closeLeftDialog() {
+		if (await dialogOpen()) {
+			await clickButton('Cancel', '[role="dialog"]')
+		}
+	}
+
 	async function editPerson() {
+		await closeLeftDialog()
 		await clickButton('Edit', '.view__actions')
 		await page.waitForSelector(`#${DOB}`)
 		await sleep(400)
 	}
 
 	async function editTerm() {
+		await closeLeftDialog()
 		await (await page.$('.timeline__actions button')).click()
 		await sleep(400)
 		await clickButton('Edit', '[role="menu"]')
@@ -239,7 +252,19 @@ async function run(name) {
 		await submitWithEnter()
 		check('person: a 2 typed over the day and Enter store the 2nd', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-03-02', await stored())
 
-		// 6. Person dialog: a lone 0 in the month, keys that don't change the
+		// 6. Person dialog: the day deleted, one digit, then Enter. Firefox
+		// reports the field as incomplete until it loses focus, so the form
+		// must not let the browser check it before save().
+		await editPerson()
+		await clickMonth(DOB)
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Backspace')
+		await page.keyboard.type('1')
+		await sleep(200)
+		await submitWithEnter()
+		check('person: a 1 typed into the deleted day and Enter store the 1st', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-03-01', await stored())
+
+		// 7. Person dialog: a lone 0 in the month, keys that don't change the
 		// date, then a click on Save
 		await editPerson()
 		await clickMonth(DOB)
@@ -251,14 +276,47 @@ async function run(name) {
 		const afterKeys = { open: await dialogOpen(), stored: await stored(), field: await field(DOB), helperTexts: await helperTexts() }
 		if (name === 'chromium') {
 			check('person: a lone 0 followed by o and Shift, completed to 01, is shown, not stored, with the reason',
-				afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-02' && afterKeys.field.value === '1980-01-02'
+				afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-01' && afterKeys.field.value === '1980-01-01'
 				&& afterKeys.helperTexts.some((text) => text.startsWith(COMPLETED_HINT)), afterKeys)
 		} else {
-			check('person: a lone 0 followed by o and Shift is not stored', afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-02' && afterKeys.field.badInput, afterKeys)
+			check('person: a lone 0 followed by o and Shift is not stored', afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-01' && afterKeys.field.badInput, afterKeys)
 		}
 		await clickButton('Cancel', '[role="dialog"]')
 
-		// 7. Term dialog: a part of the end date deleted, then typed again
+		// 8. Person dialog: a lone 0 in the month, then Enter
+		await editPerson()
+		await clickMonth(DOB)
+		await page.keyboard.type('0')
+		await sleep(200)
+		await submitWithEnter()
+		const afterEnter = { open: await dialogOpen(), stored: await stored(), field: await field(DOB), helperTexts: await helperTexts(), focus: await focused() }
+		if (name === 'chromium') {
+			check('person: a lone 0 and Enter, completed to 01, is shown, not stored, with the reason',
+				afterEnter.open && afterEnter.stored.dateOfBirth === '1980-03-01' && afterEnter.field.value === '1980-01-01'
+				&& afterEnter.helperTexts.some((text) => text.startsWith(COMPLETED_HINT)) && afterEnter.focus === DOB, afterEnter)
+			await submitWithEnter()
+			check('person: the second Enter stores it', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-01-01', await stored())
+		} else {
+			check('person: a lone 0 and Enter is not stored', afterEnter.open && afterEnter.stored.dateOfBirth === '1980-03-01' && afterEnter.field.badInput, afterEnter)
+			await clickButton('Cancel', '[role="dialog"]')
+		}
+		const beforeRefused = (await stored()).dateOfBirth
+
+		// 9. Person dialog: a year the server refuses, then Enter
+		await editPerson()
+		await clickMonth(DOB)
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		await page.keyboard.type('1850')
+		await sleep(200)
+		await submitWithEnter()
+		await sleep(600)
+		const afterRefused = { open: await dialogOpen(), stored: await stored(), focus: await focused() }
+		check('person: after Enter, a date the server refuses keeps the focus in the field',
+			afterRefused.open && afterRefused.stored.dateOfBirth === beforeRefused && afterRefused.focus === DOB, afterRefused)
+		await clickButton('Cancel', '[role="dialog"]')
+
+		// 10. Term dialog: a part of the end date deleted, then typed again
 		await editTerm()
 		await clickMonth(END)
 		await page.keyboard.press('Backspace')
@@ -273,15 +331,16 @@ async function run(name) {
 		await save()
 		check('term: the month typed again is stored', (await stored()).endDate === '2021-10-31', await stored())
 
-		// 8. Term dialog: one digit typed over the end month, then Enter
+		// 11. Term dialog: the end month deleted, one digit, then Enter
 		await editTerm()
 		await clickMonth(END)
+		await page.keyboard.press('Backspace')
 		await page.keyboard.type('1')
 		await sleep(200)
 		await submitWithEnter()
-		check('term: a 1 typed over the end month and Enter store January', !(await dialogOpen()) && (await stored()).endDate === '2021-01-31', await stored())
+		check('term: a 1 typed into the deleted end month and Enter store January', !(await dialogOpen()) && (await stored()).endDate === '2021-01-31', await stored())
 
-		// 9. Term dialog: a lone 0 in the end day, then a click on Save
+		// 12. Term dialog: a lone 0 in the end day, then a click on Save
 		await editTerm()
 		await clickMonth(END)
 		await page.keyboard.press('Tab')

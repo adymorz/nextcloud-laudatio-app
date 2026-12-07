@@ -19,7 +19,7 @@ import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { noteCompletedOnBlur } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 
-// Shown when the browser completed the date with the click on Save, see dateCompletion.ts
+// Shown when the browser completed the date with the click on Save or Enter, see dateCompletion.ts
 const COMPLETED_HINT = t('laudatio', 'The browser completed the date. Check it, then save again.')
 
 const props = defineProps<{
@@ -59,6 +59,14 @@ function input(): HTMLInputElement | null {
 }
 
 /**
+ * @param event Input or keyup event of the input element
+ * @return Whether it changes the date: Shift after a 0 doesn't, for instance
+ */
+function changesDate(event: Event): boolean {
+	return !(event instanceof KeyboardEvent) || /^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete'
+}
+
+/**
  * Takes the date of the field. Also called on keyup: the browser sends no
  * input event while an empty field is partly typed, as its value stays ''.
  *
@@ -66,9 +74,13 @@ function input(): HTMLInputElement | null {
  */
 function sync(event: Event) {
 	const target = event.target as HTMLInputElement
-	// Only keys that change the date count, not e.g. Shift after the 0
-	if (event instanceof KeyboardEvent && (/^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete')) {
-		lastKey = event.key
+	if (changesDate(event)) {
+		// The explanation of a completed date no longer applies. Also for the
+		// completion itself: it comes before the hold-back that explains it.
+		completedHint.value = false
+		if (event instanceof KeyboardEvent) {
+			lastKey = event.key
+		}
 	}
 	if (target.value !== '') {
 		if (!isCompleteDate(model.value) || toIsoDate(model.value) !== target.value) {
@@ -97,12 +109,16 @@ function showCompleted() {
 	input()?.focus()
 }
 
+// Emptied from outside, e.g. with a button: also remove the parts typed so far
+// and the explanation. Not on every change of the date: with Enter, the
+// browser completes the date and Save is held back in one go.
 watch(model, (date) => {
-	completedHint.value = false
-	// Emptied from outside, e.g. with a button: also remove the parts typed so far
-	const element = input()
-	if (date === null && element?.validity.badInput) {
-		element.value = ''
+	if (date === null) {
+		completedHint.value = false
+		const element = input()
+		if (element?.validity.badInput) {
+			element.value = ''
+		}
 	}
 })
 

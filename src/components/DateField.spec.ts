@@ -12,6 +12,8 @@ import { endDateTyping, holdBackCompletedDate } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 
+const HINT = 'The browser completed the date. Check it, then save again.'
+
 const mounted: VueWrapper[] = []
 
 afterEach(() => {
@@ -67,6 +69,22 @@ async function typeLoneDigit(input: HTMLInputElement, key: string) {
 	await nextTick()
 }
 
+/**
+ * Mounts a field in which a lone 0 in the month was completed to 01 by a
+ * click on Save, which was held back.
+ */
+async function heldBackAfterLoneZero() {
+	const mount = mountField(parseIsoDate('2001-11-02'))
+	await typeLoneDigit(mount.input, '0')
+	mount.input.blur()
+	report(mount.input, '2001-01-02', false)
+	await nextTick()
+	expect(holdBackCompletedDate()).toBe(true)
+	await nextTick()
+	expect(mount.wrapper.text()).toContain(HINT)
+	return mount
+}
+
 describe('DateField', () => {
 	it('keeps the value attribute while a date is partly typed', async () => {
 		const { date, wrapper, input } = mountField(parseIsoDate('2021-12-31'))
@@ -115,7 +133,7 @@ describe('DateField', () => {
 
 		expect(holdBackCompletedDate()).toBe(true)
 		await nextTick()
-		expect(wrapper.text()).toContain('The browser completed the date. Check it, then save again.')
+		expect(wrapper.text()).toContain(HINT)
 		expect(document.activeElement).toBe(input)
 
 		// The next click saves, and changing the date removes the message
@@ -123,6 +141,43 @@ describe('DateField', () => {
 		report(input, '2001-02-02', false)
 		await nextTick()
 		expect(wrapper.text()).not.toContain('The browser completed the date')
+	})
+
+	it('holds Save back and says why when Enter ends the typing of a lone 0', async () => {
+		const { date, wrapper, input } = mountField(parseIsoDate('2001-11-22'))
+		await typeLoneDigit(input, '0')
+		// The browser makes 01 of the 0 as the field loses focus
+		input.addEventListener('blur', () => report(input, '2001-01-22', false), { once: true })
+
+		// save() after Enter: the date changes and Save is held back in one go
+		endDateTyping()
+		expect(holdBackCompletedDate()).toBe(true)
+		await nextTick()
+
+		expect(date.value === null ? null : toIsoDate(date.value)).toBe('2001-01-22')
+		expect(wrapper.text()).toContain(HINT)
+		expect(document.activeElement).toBe(input)
+	})
+
+	it('keeps the explanation for keys that don\'t change the date', async () => {
+		const { wrapper, input } = await heldBackAfterLoneZero()
+
+		input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+		await nextTick()
+		expect(wrapper.text()).toContain(HINT)
+
+		input.dispatchEvent(new KeyboardEvent('keyup', { key: '5' }))
+		await nextTick()
+		expect(wrapper.text()).not.toContain(HINT)
+	})
+
+	it('removes the explanation when the date is emptied from outside', async () => {
+		const { date, wrapper } = await heldBackAfterLoneZero()
+
+		date.value = null
+		await nextTick()
+
+		expect(wrapper.text()).not.toContain(HINT)
 	})
 
 	it('holds Save back after a lone 0 followed by keys that don\'t change the date', async () => {
@@ -165,13 +220,18 @@ describe('DateField', () => {
 })
 
 describe('endDateTyping', () => {
-	it('takes the focus off a date field, so the browser reports a digit it waits for', () => {
+	it('takes the focus off a date field, so the browser reports a digit it waits for, and gives it back', () => {
 		const { input } = mountField(parseIsoDate('2001-11-22'))
 		input.focus()
+		let blurred = false
+		input.addEventListener('blur', () => {
+			blurred = true
+		})
 
 		endDateTyping()
 
-		expect(document.activeElement).not.toBe(input)
+		expect(blurred).toBe(true)
+		expect(document.activeElement).toBe(input)
 	})
 
 	it('leaves the focus in other fields', () => {

@@ -83,9 +83,10 @@ async function save() {
 	if (holdBackCompletedDate()) {
 		return
 	}
-	// The Save button bypasses the form validation, which catches an
-	// incomplete date: the browser reports it as empty
-	if (!valid.value || !form.value?.reportValidity()) {
+	// The form has novalidate, so that Enter reaches save() while Firefox
+	// still waits for a digit. The browser checks the form here instead, for
+	// Enter and Save: empty names, an incomplete date
+	if (!form.value?.reportValidity() || !valid.value) {
 		return
 	}
 	if (dateOfBirth.value !== null && !isCompleteDate(dateOfBirth.value)) {
@@ -125,7 +126,11 @@ async function save() {
 		v-model:open="open"
 		:name="person === null ? t('laudatio', 'New person') : t('laudatio', 'Edit person')"
 		size="normal">
-		<form ref="form" class="form" @submit.prevent="save">
+		<form
+			ref="form"
+			class="form"
+			novalidate
+			@submit.prevent="save">
 			<NcTextField v-model="firstName" :label="t('laudatio', 'First name')" required />
 			<NcTextField v-model="lastName" :label="t('laudatio', 'Last name')" required />
 			<DateField
