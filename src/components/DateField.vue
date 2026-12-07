@@ -8,26 +8,38 @@
   - as a part of the date is incomplete, e.g. after the 0 of 06, that one puts
   - the last complete date back, so a date typed over another one comes out
   - wrong. A partly typed date stays as typed, also in Firefox, see
-  - keepValueAttribute(). Attributes such as id, class, disabled, error,
-  - helper-text and the focus and blur listeners go to NcInputField.
+  - keepValueAttribute(). Attributes such as id, class, disabled and the focus
+  - and blur listeners go to NcInputField.
   -->
 
 <script setup lang="ts">
+import { t } from '@nextcloud/l10n'
 import NcInputField from '@nextcloud/vue/components/NcInputField'
-import { computed, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { noteCompletedOnBlur } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
+
+// Shown when the browser completed the date with the click on Save, see dateCompletion.ts
+const COMPLETED_HINT = t('laudatio', 'The browser completed the date. Check it, then save again.')
 
 const props = defineProps<{
 	label: string
 	min?: Date | null
 	max?: Date | null
+	/** Below the field, unless it explains a completed date */
+	helperText?: string
+	error?: boolean
 }>()
 
 // null while the field is empty, an invalid date while a date is partly typed
 const model = defineModel<Date | null>({ required: true })
 
 const field = useTemplateRef<InstanceType<typeof NcInputField>>('field')
+
+// The last key typed in the field, e.g. '0'
+let lastKey = ''
+// Saving was held back for a date the browser completed
+const completedHint = ref(false)
 
 // While a date is partly typed the browser gives '' as value, so Vue leaves the field alone
 const value = computed(() => isCompleteDate(model.value) ? toIsoDate(model.value) : '')
@@ -54,13 +66,16 @@ function input(): HTMLInputElement | null {
  */
 function sync(event: Event) {
 	const target = event.target as HTMLInputElement
+	if (event instanceof KeyboardEvent) {
+		lastKey = event.key
+	}
 	if (target.value !== '') {
 		if (!isCompleteDate(model.value) || toIsoDate(model.value) !== target.value) {
-			// Chromium completes a partly typed date as the field loses focus,
-			// e.g. a lone 0 in the month to 01. model.value is still the date
-			// before, until the parent renders again.
-			if (model.value !== null && !isCompleteDate(model.value) && document.activeElement !== target) {
-				noteCompletedOnBlur(target)
+			// Chromium turns a lone 0 in the month or day into 01 as the field
+			// loses focus. model.value is still the date before, until the
+			// parent renders again.
+			if (lastKey === '0' && model.value !== null && !isCompleteDate(model.value) && document.activeElement !== target) {
+				noteCompletedOnBlur(showCompleted)
 			}
 			model.value = parseIsoDate(target.value)
 		}
@@ -73,8 +88,17 @@ function sync(event: Event) {
 	}
 }
 
-// Emptied from outside, e.g. with a button: also remove the parts typed so far
+/**
+ * Explains why the click on Save didn't save, and shows the completed date.
+ */
+function showCompleted() {
+	completedHint.value = true
+	input()?.focus()
+}
+
 watch(model, (date) => {
+	completedHint.value = false
+	// Emptied from outside, e.g. with a button: also remove the parts typed so far
 	const element = input()
 	if (date === null && element?.validity.badInput) {
 		element.value = ''
@@ -120,6 +144,8 @@ onMounted(() => {
 		type="date"
 		:model-value="value"
 		:label="props.label"
+		:helper-text="completedHint ? COMPLETED_HINT : props.helperText"
+		:error="props.error"
 		:min="limit(props.min)"
 		:max="limit(props.max)"
 		@input="sync"

@@ -20,6 +20,7 @@
     "l10n": "node scripts/l10n.mjs",
     "lint": "eslint src",
     "stylelint": "stylelint 'src/**/*.vue' 'src/**/*.scss' 'src/**/*.css'",
+    "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "typescript:generate": "openapi-typescript openapi.json -o src/types/openapi.ts",
     "version": "node scripts/version.mjs sync",
@@ -45,10 +46,14 @@
     "@nextcloud/eslint-config": "^8.4.2",
     "@nextcloud/stylelint-config": "^3.1.1",
     "@nextcloud/vite-config": "^2.5.2",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
+    "happy-dom": "^21.0.4",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.2",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.13"
   },
   "engines": {

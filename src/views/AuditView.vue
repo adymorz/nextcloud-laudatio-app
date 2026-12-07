@@ -152,10 +152,12 @@ watch(showAddressExports, () => {
 			</thead>
 			<tbody>
 				<tr v-for="entry in entries" :key="entry.id">
-					<td>{{ formatDateTime(entry.createdAt) }}</td>
+					<td class="audit__time">
+						{{ formatDateTime(entry.createdAt) }}
+					</td>
 					<td>{{ entry.actor?.displayName ?? t('laudatio', 'System') }}</td>
 					<td>{{ actions[entry.action] ?? entry.action }}</td>
-					<td>
+					<td class="audit__object">
 						{{ objectType(entry) }}
 						<span v-if="entry.entityLabel">{{ entry.entityLabel }}</span>
 						<span v-else-if="hasObject(entry)" class="muted">{{ t('laudatio', '(deleted, ID {id})', { id: entry.entityId }) }}</span>
@@ -163,7 +165,7 @@ watch(showAddressExports, () => {
 							{{ t('laudatio', 'Reason: {reason}', { reason: entry.reason }, PLAIN) }}
 						</div>
 					</td>
-					<td class="muted">
+					<td class="audit__fields muted" :data-label="t('laudatio', 'Fields')">
 						{{ fieldList(entry.changedFields) }}
 					</td>
 				</tr>
@@ -210,16 +212,59 @@ watch(showAddressExports, () => {
 	vertical-align: top;
 }
 
-.audit td:first-child {
+.audit td.audit__time {
 	white-space: nowrap;
+}
+
+/* Phones have no room for five columns: each entry becomes a block with time,
+   user and action on the first line, then the object and the fields */
+@media (max-width: 600px) {
+	.audit,
+	.audit tbody,
+	.audit tr {
+		display: block;
+	}
+
+	/* Hidden, but still read out */
+	.audit thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.audit tr {
+		padding-block: calc(var(--default-grid-baseline) * 2);
+		border-block-end: 1px solid var(--color-border);
+	}
+
+	.audit td {
+		display: inline-block;
+		margin-inline-end: calc(var(--default-grid-baseline) * 2);
+		padding: 0;
+		border: none;
+	}
+
+	.audit td.audit__object,
+	.audit td.audit__fields {
+		display: block;
+		margin-inline-end: 0;
+	}
+
+	.audit td.audit__fields:not(:empty)::before {
+		content: attr(data-label) ': ';
+	}
 }
 
 .muted {
 	color: var(--color-text-maxcontrast);
 }
 
-/* Free text of the manager, also words longer than the column */
+/* Free text of the manager, also words longer than the column. At most 25em
+   wide, so a long reason leaves room for the field lists of all rows. */
 .audit__reason {
+	max-width: 25em;
 	overflow-wrap: anywhere;
 }
 

@@ -14,7 +14,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, reactive, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
-import { takeCompletedOnBlur } from '../dateCompletion'
+import { holdBackCompletedDate } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
@@ -78,9 +78,7 @@ function optional(value: string): string | null {
 async function save() {
 	// The browser completed the date of birth as this click took the focus:
 	// show it before saving
-	const completed = takeCompletedOnBlur()
-	if (completed !== null) {
-		completed.focus()
+	if (holdBackCompletedDate()) {
 		return
 	}
 	// The Save button bypasses the form validation, which catches an

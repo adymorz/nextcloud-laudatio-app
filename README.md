@@ -138,6 +138,7 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 | `ddev npm run watch` | Rebuild the frontend on every change |
 | `ddev npm run lint` / `ddev npm run stylelint` | Lint JavaScript/TypeScript/Vue and styles |
 | `ddev npm run typecheck` | Type check the frontend |
+| `ddev npm test` | Unit tests of the frontend (Vitest), see [Testing](#testing) |
 | `ddev composer lint` | Check PHP syntax |
 | `ddev composer cs:check` / `ddev composer cs:fix` | Check / fix the PHP coding style |
 | `ddev composer psalm` | Static analysis |
@@ -151,6 +152,7 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 | `ddev npm version X.Y.Z` | Set the app version in `appinfo/info.xml`, `package.json` and `package-lock.json`, see [RELEASING.md](RELEASING.md) |
 | `ddev exec scripts/appstore-package.sh` | Build the unsigned App Store archive in `build/appstore/` (after `ddev npm run build`), see [RELEASING.md](RELEASING.md) |
 | `ddev exec node scripts/screenshots.mjs` | Retake the App Store screenshots with headless Chromium, see the preparation in [scripts/screenshots.mjs](scripts/screenshots.mjs) |
+| `ddev exec node scripts/date-fields.mjs` | Check the date fields in headless Firefox and Chromium, see the preparation in [scripts/date-fields.mjs](scripts/date-fields.mjs) |
 | `ddev occ <command>` | Run Nextcloud's `occ`, e.g. `ddev occ app:list` |
 | `ddev occ log:watch` | Follow the Nextcloud log |
 | `ddev mailpit` | Open Mailpit to see sent mails |
@@ -160,7 +162,9 @@ To get some data to work with, run `ddev occ laudatio:demo-data`. It creates two
 
 ### Testing
 
-All tests boot Nextcloud ([tests/bootstrap.php](tests/bootstrap.php)), so they run inside DDEV or in CI. The `unit` suite uses mocks only. The `integration` suite writes to the database of the instance and removes the rows it created afterwards; run it on a development instance only. CI runs both suites on Nextcloud 34 and 35 with SQLite.
+All PHP tests boot Nextcloud ([tests/bootstrap.php](tests/bootstrap.php)), so they run inside DDEV or in CI. The `unit` suite uses mocks only. The `integration` suite writes to the database of the instance and removes the rows it created afterwards; run it on a development instance only. CI runs both suites on Nextcloud 34 and 35 with SQLite.
+
+The frontend unit tests (`ddev npm test`, `src/**/*.spec.ts`) run with Vitest in a simulated DOM, also in CI. How a browser handles a partly typed date can only be seen in the browser itself: `ddev exec node scripts/date-fields.mjs` checks the date fields in headless Firefox and Chromium, before each release (see [RELEASING.md](RELEASING.md)).
 
 ### Debugging with Xdebug
 

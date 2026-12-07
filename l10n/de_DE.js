@@ -202,6 +202,7 @@ OC.L10N.register(
         "System": "System",
         "Term": "Amtszeit",
         "The anniversary years of the new group apply: {years}. The upcoming anniversaries of everybody holding this function are recalculated.": "Es gelten die Jubiläumsjahre der neuen Gruppe: {years}. Die anstehenden Jubiläen aller Personen mit dieser Funktion werden neu berechnet.",
+        "The browser completed the date. Check it, then save again.": "Der Browser hat das Datum ergänzt. Prüfen Sie es und speichern Sie dann erneut.",
         "The data was imported.": "Die Daten wurden importiert.",
         "The date of birth must be a valid date (YYYY-MM-DD).": "Das Geburtsdatum muss ein gültiges Datum sein (JJJJ-MM-TT).",
         "The date of birth must be between 1900 and today.": "Das Geburtsdatum muss zwischen 1900 und heute liegen.",

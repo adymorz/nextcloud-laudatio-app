@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Typing a date by keyboard over an existing date of birth, start date or end date, or deleting a part of it, no longer results in a wrong or empty date, and Save no longer stores a partly typed date as another one
-- The audit log wraps long lists of changed fields and stays within the window instead of reaching beyond its right edge
+- The audit log stays within the window instead of reaching beyond its right edge: long lists of changed fields wrap, and on phones each entry is shown as a block instead of a table row
 
 ## 0.6.0 – 2026-11-19
 
