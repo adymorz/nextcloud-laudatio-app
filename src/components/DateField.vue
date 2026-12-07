@@ -7,13 +7,15 @@
   - A date field of the browser, used instead of NcDateTimePickerNative: as soon
   - as a part of the date is incomplete, e.g. after the 0 of 06, that one puts
   - the last complete date back, so a date typed over another one comes out
-  - wrong. Attributes such as id, class, disabled, error, helper-text and the
-  - focus and blur listeners go to NcInputField.
+  - wrong. A partly typed date stays as typed, also in Firefox, see
+  - keepValueAttribute(). Attributes such as id, class, disabled, error,
+  - helper-text and the focus and blur listeners go to NcInputField.
   -->
 
 <script setup lang="ts">
 import NcInputField from '@nextcloud/vue/components/NcInputField'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
+import { noteCompletedOnBlur } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 
 const props = defineProps<{
@@ -54,6 +56,12 @@ function sync(event: Event) {
 	const target = event.target as HTMLInputElement
 	if (target.value !== '') {
 		if (!isCompleteDate(model.value) || toIsoDate(model.value) !== target.value) {
+			// Chromium completes a partly typed date as the field loses focus,
+			// e.g. a lone 0 in the month to 01. model.value is still the date
+			// before, until the parent renders again.
+			if (model.value !== null && !isCompleteDate(model.value) && document.activeElement !== target) {
+				noteCompletedOnBlur(target)
+			}
 			model.value = parseIsoDate(target.value)
 		}
 	} else if (target.validity.badInput) {
@@ -70,6 +78,37 @@ watch(model, (date) => {
 	const element = input()
 	if (date === null && element?.validity.badInput) {
 		element.value = ''
+	}
+})
+
+/**
+ * Vue writes the value attribute of an input on every render of NcInputField,
+ * also when it stays the same (runtime-dom patchProp, vuejs/core #1471 and
+ * #6007). Firefox then empties a partly typed date, e.g. after Backspace in
+ * the month. The attribute is only the value of a form reset, so this input
+ * ignores it; Vue still sets the value itself when the date changes.
+ *
+ * @param element The input element of the field
+ */
+function keepValueAttribute(element: HTMLInputElement) {
+	const setAttribute = element.setAttribute.bind(element)
+	const removeAttribute = element.removeAttribute.bind(element)
+	element.setAttribute = (name: string, attributeValue: string) => {
+		if (name !== 'value') {
+			setAttribute(name, attributeValue)
+		}
+	}
+	element.removeAttribute = (name: string) => {
+		if (name !== 'value') {
+			removeAttribute(name)
+		}
+	}
+}
+
+onMounted(() => {
+	const element = input()
+	if (element !== null) {
+		keepValueAttribute(element)
 	}
 })
 </script>

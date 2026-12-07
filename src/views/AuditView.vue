@@ -134,7 +134,7 @@ watch(showAddressExports, () => {
 	<div class="view">
 		<h2>{{ t('laudatio', 'Audit log') }}</h2>
 		<p class="muted">
-			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values.') }}
+			{{ t('laudatio', 'Who created, changed or deleted persons, groups, functions and terms, and who exported them. Only the names of changed fields are recorded, not their values, and the reason given for an address export.') }}
 		</p>
 		<NcCheckboxRadioSwitch v-model="showAddressExports" type="switch">
 			{{ t('laudatio', 'Show each exported person') }}
@@ -200,17 +200,25 @@ watch(showAddressExports, () => {
 	font-weight: normal;
 }
 
+/* Nextcloud sets nowrap on tables: long field lists and reasons wrap, so
+   the log stays within the window */
 .audit th,
 .audit td {
 	padding: calc(var(--default-grid-baseline) * 2);
 	border-block-end: 1px solid var(--color-border);
+	white-space: normal;
+	vertical-align: top;
+}
+
+.audit td:first-child {
+	white-space: nowrap;
 }
 
 .muted {
 	color: var(--color-text-maxcontrast);
 }
 
-/* Free text of the manager, long ones wrap */
+/* Free text of the manager, also words longer than the column */
 .audit__reason {
 	overflow-wrap: anywhere;
 }

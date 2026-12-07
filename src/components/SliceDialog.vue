@@ -14,6 +14,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, ref, watch } from 'vue'
 import { api, errorMessage } from '../api'
+import { takeCompletedOnBlur } from '../dateCompletion'
 import { isCompleteDate, parseIsoDate, toIsoDate } from '../dates'
 import DateField from './DateField.vue'
 import { showErrorText } from '../toast'
@@ -77,6 +78,13 @@ function optional(value: string): string | null {
  * Adds or updates the term.
  */
 async function save() {
+	// The browser completed a date as this click took the focus: show it
+	// before saving
+	const completed = takeCompletedOnBlur()
+	if (completed !== null) {
+		completed.focus()
+		return
+	}
 	// Enter in a field bypasses the disabled Save button: the form validation
 	// reports an incomplete date to the user
 	if (!form.value?.reportValidity()) {

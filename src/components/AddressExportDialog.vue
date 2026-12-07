@@ -14,7 +14,7 @@ import { PLAIN } from '../l10n'
 // As AddressExportService::MAX_REASON_LENGTH on the server
 const MAX_REASON_LENGTH = 500
 // The reason may stay in the audit log after the persons are deleted
-const REASON_HINT = t('laudatio', 'Recorded in the audit log with every exported person. Describe the purpose without names, e.g. "Invitations to the annual meeting".', {}, PLAIN)
+const REASON_HINT = t('laudatio', 'Recorded in the audit log with every exported person and can\'t be changed afterwards. Describe the purpose without names, e.g. "Invitations to the annual meeting".', {}, PLAIN)
 
 const props = defineProps<{
 	/** Persons to export */
