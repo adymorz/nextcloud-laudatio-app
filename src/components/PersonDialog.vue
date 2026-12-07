@@ -76,6 +76,11 @@ function optional(value: string): string | null {
  * Creates or updates the person.
  */
 async function save() {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
 	// Firefox only reports a digit typed over the date of birth when the field
 	// loses focus, e.g. with Enter. The browser may also have completed the
 	// date as the field lost focus: show it before saving.

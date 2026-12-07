@@ -56,14 +56,26 @@ function report(input: HTMLInputElement, value: string, badInput: boolean) {
 }
 
 /**
- * Deletes a part of the date and types a lone digit there, as the browser
- * reports it: no value and bad input.
+ * Presses and releases a key that doesn't change the date.
+ *
+ * @param input The input element
+ * @param key The key
+ */
+function press(input: HTMLInputElement, key: string) {
+	input.dispatchEvent(new KeyboardEvent('keydown', { key }))
+	input.dispatchEvent(new KeyboardEvent('keyup', { key }))
+}
+
+/**
+ * Types a lone digit over a part of the date, as Chromium reports it: the
+ * key goes down, the field has no value and bad input, the key comes up.
  *
  * @param input The input element
  * @param key The digit typed
  */
 async function typeLoneDigit(input: HTMLInputElement, key: string) {
 	input.focus()
+	input.dispatchEvent(new KeyboardEvent('keydown', { key }))
 	report(input, '', true)
 	input.dispatchEvent(new KeyboardEvent('keyup', { key }))
 	await nextTick()
@@ -159,14 +171,32 @@ describe('DateField', () => {
 		expect(document.activeElement).toBe(input)
 	})
 
+	it('holds Save back and says why when Enter comes before the 0 is released', async () => {
+		const { date, wrapper, input } = mountField(parseIsoDate('2001-11-22'))
+		input.focus()
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }))
+		report(input, '', true)
+		await nextTick()
+		input.addEventListener('blur', () => report(input, '2001-01-22', false), { once: true })
+
+		// Enter goes down, save() ends the typing, then the 0 comes up
+		endDateTyping()
+		expect(holdBackCompletedDate()).toBe(true)
+		input.dispatchEvent(new KeyboardEvent('keyup', { key: '0' }))
+		await nextTick()
+
+		expect(date.value === null ? null : toIsoDate(date.value)).toBe('2001-01-22')
+		expect(wrapper.text()).toContain(HINT)
+	})
+
 	it('keeps the explanation for keys that don\'t change the date', async () => {
 		const { wrapper, input } = await heldBackAfterLoneZero()
 
-		input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+		press(input, 'Shift')
 		await nextTick()
 		expect(wrapper.text()).toContain(HINT)
 
-		input.dispatchEvent(new KeyboardEvent('keyup', { key: '5' }))
+		press(input, '5')
 		await nextTick()
 		expect(wrapper.text()).not.toContain(HINT)
 	})
@@ -184,7 +214,7 @@ describe('DateField', () => {
 		const { input } = mountField(parseIsoDate('2001-11-02'))
 		await typeLoneDigit(input, '0')
 		for (const key of ['o', 'Shift', 'Control']) {
-			input.dispatchEvent(new KeyboardEvent('keyup', { key }))
+			press(input, key)
 		}
 
 		input.blur()

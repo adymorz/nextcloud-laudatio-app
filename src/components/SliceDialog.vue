@@ -78,6 +78,11 @@ function optional(value: string): string | null {
  * Adds or updates the term.
  */
 async function save() {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
 	// Firefox only reports a digit typed over a date when the field loses
 	// focus, e.g. with Enter. The browser may also have completed a date as
 	// its field lost focus: show it before saving.

@@ -102,7 +102,11 @@ async function run(name) {
 		return (await response.json()).ocs.data
 	}, method, path, body)
 
-	const field = (id) => page.$eval(`#${id}`, (input) => ({ value: input.value, badInput: input.validity.badInput }))
+	// The dialog may have closed, e.g. when a check fails
+	const field = (id) => page.evaluate((id) => {
+		const input = document.getElementById(id)
+		return input === null ? { missing: true } : { value: input.value, badInput: input.validity.badInput }
+	}, id)
 	const helperText = (id) => page.$eval(`#${id}`, (input) => input.closest('.input-field').querySelector('.input-field__helper-text-message')?.textContent.trim() ?? '')
 	const helperTexts = () => page.$$eval('[role="dialog"] .input-field__helper-text-message', (elements) => elements.map((element) => element.textContent.trim()))
 	const dialogOpen = () => page.evaluate(() => !!document.querySelector('[role="dialog"] form'))
@@ -147,23 +151,24 @@ async function run(name) {
 	}
 
 	/**
-	 * Closes a dialog that a failed check left open, so the next steps still run.
+	 * Cancels the dialog if it is open. A failed check may have closed it or
+	 * left it open: the next steps still run.
 	 */
-	async function closeLeftDialog() {
+	async function cancelDialog() {
 		if (await dialogOpen()) {
 			await clickButton('Cancel', '[role="dialog"]')
 		}
 	}
 
 	async function editPerson() {
-		await closeLeftDialog()
+		await cancelDialog()
 		await clickButton('Edit', '.view__actions')
 		await page.waitForSelector(`#${DOB}`)
 		await sleep(400)
 	}
 
 	async function editTerm() {
-		await closeLeftDialog()
+		await cancelDialog()
 		await (await page.$('.timeline__actions button')).click()
 		await sleep(400)
 		await clickButton('Edit', '[role="menu"]')
@@ -223,7 +228,7 @@ async function run(name) {
 		check('person: no warning about removing the date of birth', !(await removalWarning()), true)
 		await save()
 		check('person: Save stores nothing', (await dialogOpen()) && (await stored()).dateOfBirth === '2001-11-02', await stored())
-		await clickButton('Cancel', '[role="dialog"]')
+		await cancelDialog()
 
 		// 3. Person dialog: typing over the date
 		await editPerson()
@@ -281,7 +286,7 @@ async function run(name) {
 		} else {
 			check('person: a lone 0 followed by o and Shift is not stored', afterKeys.open && afterKeys.stored.dateOfBirth === '1980-03-01' && afterKeys.field.badInput, afterKeys)
 		}
-		await clickButton('Cancel', '[role="dialog"]')
+		await cancelDialog()
 
 		// 8. Person dialog: a lone 0 in the month, then Enter
 		await editPerson()
@@ -298,7 +303,7 @@ async function run(name) {
 			check('person: the second Enter stores it', !(await dialogOpen()) && (await stored()).dateOfBirth === '1980-01-01', await stored())
 		} else {
 			check('person: a lone 0 and Enter is not stored', afterEnter.open && afterEnter.stored.dateOfBirth === '1980-03-01' && afterEnter.field.badInput, afterEnter)
-			await clickButton('Cancel', '[role="dialog"]')
+			await cancelDialog()
 		}
 		const beforeRefused = (await stored()).dateOfBirth
 
@@ -314,7 +319,7 @@ async function run(name) {
 		const afterRefused = { open: await dialogOpen(), stored: await stored(), focus: await focused() }
 		check('person: after Enter, a date the server refuses keeps the focus in the field',
 			afterRefused.open && afterRefused.stored.dateOfBirth === beforeRefused && afterRefused.focus === DOB, afterRefused)
-		await clickButton('Cancel', '[role="dialog"]')
+		await cancelDialog()
 
 		// 10. Term dialog: a part of the end date deleted, then typed again
 		await editTerm()
@@ -340,7 +345,26 @@ async function run(name) {
 		await submitWithEnter()
 		check('term: a 1 typed into the deleted end month and Enter store January', !(await dialogOpen()) && (await stored()).endDate === '2021-01-31', await stored())
 
-		// 12. Term dialog: a lone 0 in the end day, then a click on Save
+		// 12. Term dialog: a lone 0 in the end day, and Enter pressed before the
+		// 0 is released, as in fast typing
+		await editTerm()
+		await clickMonth(END)
+		await page.keyboard.press('Tab')
+		await page.keyboard.down('0')
+		await page.keyboard.press('Enter')
+		await page.keyboard.up('0')
+		await dialogClosed()
+		const afterFastEnter = { open: await dialogOpen(), stored: await stored(), field: await field(END), helperTexts: await helperTexts() }
+		if (name === 'chromium') {
+			check('term: a lone 0 and Enter before the 0 is released, completed to 01, is shown, not stored, with the reason',
+				afterFastEnter.open && afterFastEnter.stored.endDate === '2021-01-31' && afterFastEnter.field.value === '2021-01-01'
+				&& afterFastEnter.helperTexts.some((text) => text.startsWith(COMPLETED_HINT)), afterFastEnter)
+		} else {
+			check('term: a lone 0 and Enter before the 0 is released are not stored', afterFastEnter.open && afterFastEnter.stored.endDate === '2021-01-31' && afterFastEnter.field.badInput, afterFastEnter)
+		}
+		await cancelDialog()
+
+		// 13. Term dialog: a lone 0 in the end day, then a click on Save
 		await editTerm()
 		await clickMonth(END)
 		await page.keyboard.press('Tab')

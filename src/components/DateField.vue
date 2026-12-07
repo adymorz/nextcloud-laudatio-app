@@ -36,7 +36,7 @@ const model = defineModel<Date | null>({ required: true })
 
 const field = useTemplateRef<InstanceType<typeof NcInputField>>('field')
 
-// The last key that changed the date in the field, e.g. '0'
+// The last key that changed the date in the field, e.g. '0', see noteKey()
 let lastKey = ''
 // Saving was held back for a date the browser completed
 const completedHint = ref(false)
@@ -59,11 +59,18 @@ function input(): HTMLInputElement | null {
 }
 
 /**
- * @param event Input or keyup event of the input element
- * @return Whether it changes the date: Shift after a 0 doesn't, for instance
+ * Notes a key that changes the date, not e.g. Shift after a 0. Noted as the
+ * key goes down: in fast typing, Enter may complete the date before the 0
+ * comes up.
+ *
+ * @param event Keydown event of the input element
  */
-function changesDate(event: Event): boolean {
-	return !(event instanceof KeyboardEvent) || /^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete'
+function noteKey(event: KeyboardEvent) {
+	if (/^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete') {
+		lastKey = event.key
+		// The explanation of a completed date no longer applies
+		completedHint.value = false
+	}
 }
 
 /**
@@ -74,13 +81,12 @@ function changesDate(event: Event): boolean {
  */
 function sync(event: Event) {
 	const target = event.target as HTMLInputElement
-	if (changesDate(event)) {
-		// The explanation of a completed date no longer applies. Also for the
-		// completion itself: it comes before the hold-back that explains it.
+	// The date changed, e.g. also with the calendar: the explanation of a
+	// completed date no longer applies. Also for the completion itself, as it
+	// comes before the hold-back that explains it. A keyup leaves it, as the
+	// 0 may come up after Enter brought the explanation.
+	if (event.type === 'input') {
 		completedHint.value = false
-		if (event instanceof KeyboardEvent) {
-			lastKey = event.key
-		}
 	}
 	if (target.value !== '') {
 		if (!isCompleteDate(model.value) || toIsoDate(model.value) !== target.value) {
@@ -166,6 +172,7 @@ onMounted(() => {
 		:min="limit(props.min)"
 		:max="limit(props.max)"
 		@input="sync"
+		@keydown="noteKey"
 		@keyup="sync" />
 </template>
 

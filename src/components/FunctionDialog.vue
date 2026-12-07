@@ -49,6 +49,11 @@ watch(open, (isOpen) => {
  * Creates or updates the function.
  */
 async function save() {
+	// Enter submits again while the first request runs: only the Save button
+	// is disabled
+	if (saving.value) {
+		return
+	}
 	if (!valid.value) {
 		return
 	}
